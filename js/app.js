@@ -44,25 +44,30 @@
   }
   function pyOf(w) { return joinPy(w.syl, w.cap); }
   // Как реально произносится: изменение тонов 一 и 不 и двух третьих тонов подряд
-  function spoken(w) {
+  function sandhi(w) {
     const info = w.syl.map(sylInfo);
     const chars = [...w.h];
     const tones = info.map(x => x.tone);
     const out = tones.slice();
+    const rules = [];
     for (let k = 0; k < chars.length - 1; k++) {
       const next = tones[k + 1];
       if (chars[k] === "一" && tones[k] === 1 && next !== 5 && w.syl[k + 1] !== "r") {
         if (/^(一月|十一|第一)/.test(w.h.slice(k)) || chars[k - 1] === "第" || chars[k - 1] === "十") continue;
-        out[k] = next === 4 ? 2 : 4;
+        out[k] = next === 4 ? 2 : 4; rules.push("tone-yi");
       } else if (chars[k] === "不" && tones[k] === 4 && next === 4) {
-        out[k] = 2;
+        out[k] = 2; rules.push("tone-bu");
       }
     }
     for (let k = 0; k < tones.length - 1; k++) {
-      if (tones[k] === 3 && tones[k + 1] === 3 && out[k] === 3) out[k] = 2;
+      if (tones[k] === 3 && tones[k + 1] === 3 && out[k] === 3) { out[k] = 2; rules.push("tone-33"); }
     }
+    return { info, tones, out, rules };
+  }
+  function spoken(w) {
+    const { info, tones, out, rules } = sandhi(w);
     if (out.every((t, k) => t === tones[k])) return null;
-    return joinPy(info.map((x, k) => markTone(x.base, out[k])), w.cap);
+    return { py: joinPy(info.map((x, k) => markTone(x.base, out[k])), w.cap), rule: rules[0] };
   }
   function cmpKey(a, b) {
     const n = Math.min(a.key.length, b.key.length);
@@ -87,7 +92,7 @@
       key: syl.map(sylInfo),
       tl: syl.map(s => sylInfo(s).base).join(""),
       num: syl.map(s => { const x = sylInfo(s); return x.base + (x.tone === 5 ? "" : x.tone); }).join(""),
-      lvl: w.hsk || w.hsk25 || 0
+      lvl: w.hsk || 0
     });
   });
   const GROUPS = (window.GROUPS || []).map(g => Object.assign({}, g));
@@ -121,6 +126,20 @@
     g.members = (g.words || []).map(r => resolveRef(r, g.home)).filter(Boolean);
     g.members.forEach(w => { if (!groupsOf.has(w)) groupsOf.set(w, []); groupsOf.get(w).push(g); });
   });
+
+  // ================= правила =================
+  const RULES = (window.RULES || []).map(r => Object.assign({}, r));
+  const RSECS = window.RULE_SECTIONS || [];
+  const ruleById = new Map(RULES.map(r => [r.id, r]));
+  const rulesOfH = new Map();   // иероглифы слова -> правила
+  RULES.forEach(r => {
+    r.members = (r.words || []).map(ref => resolveRef(ref, "")).filter(Boolean);
+    new Set((r.words || []).map(ref => ref.split(":")[0])).forEach(h => {
+      if (!rulesOfH.has(h)) rulesOfH.set(h, []);
+      rulesOfH.get(h).push(r);
+    });
+  });
+  const secTitle = id => (RSECS.find(x => x.id === id) || {}).title || "";
 
   // ================= иероглифы =================
   function charReading(ch, syl) {
@@ -168,7 +187,7 @@
         const s = chars.slice(k, k + L).join("");
         if (byH.has(s) || (L === 1 && CH[s])) { hit = s; break; }
       }
-      if (!hit) { out += esc(chars[k]); k++; continue; }
+      if (!hit) { out += `<span class="hzi">${esc(chars[k])}</span>`; k++; continue; }
       const c = cur && hit.includes(cur) ? " lk-cur" : "";
       out += `<a class="lk${c}" href="${href(hit)}">${esc(hit)}</a>`;
       k += [...hit].length;
@@ -194,10 +213,11 @@
     { id: "cat", title: "Части речи" },
     { id: "mw", title: "Счётные слова" },
     { id: "color", title: "Цвета" },
-    { id: "diff", title: "Не путать" },
     { id: "date", title: "По дате добавления" },
     { id: "hsk", title: "По уровню HSK" },
-    { id: "chars", title: "Иероглифы" }
+    { id: "chars", title: "Иероглифы" },
+    { id: "rules", title: "Правила", ref: true },
+    { id: "diff", title: "Не путать", ref: true }
   ];
   const state = {
     view: store.get("view", "cat"),
@@ -214,7 +234,7 @@
       const h = +state.hsk;
       if (h === 0) return !w.lvl;
       if (h === 4) return w.lvl >= 4;
-      return w.lvl === h || w.hsk25 === h;
+      return w.lvl === h;
     }
     return true;
   }
@@ -223,9 +243,9 @@
   // ================= строки списка =================
   function tagsHTML(w, opt) {
     let t = "";
-    if (w.color) t += `<span class="swatch" style="background:${esc(w.color)}" title="${esc(w.r)}"></span>`;
+    if (w.color) t += swatch(w, "swatch", ` title="${esc(w.r)}"`);
     if (w.my) t += `<span class="tag my" title="Слово из моей тетради">тетрадь</span>`;
-    if (w.lvl && !(opt && opt.noHsk)) t += `<span class="tag" title="Уровень HSK 3.0">HSK ${w.lvl}</span>`;
+    if (w.lvl && !(opt && opt.noHsk)) t += `<span class="tag" title="Уровень HSK 3.0">HSK ${w.lvl === 7 ? "7–9" : w.lvl}</span>`;
     return t ? `<span class="tags">${t}</span>` : "";
   }
   function partsHTML(w) {
@@ -347,7 +367,7 @@
   function viewColor() {
     const list = WORDS.filter(w => w.cats.includes("color") && passFilter(w));
     const cards = list.map(w =>
-      `<a class="ccard" href="${href(w.h)}"><span class="sw${w.color ? "" : " none"}" ${w.color ? `style="background:${esc(w.color)}"` : ""}></span>` +
+      `<a class="ccard" href="${href(w.h)}">${w.color ? swatch(w, "sw") : `<span class="sw none"></span>`}` +
       `<span><span class="hz">${esc(w.h)}</span> <span class="py">${esc(pyOf(w))}</span><span class="ru">${esc(w.r)}</span></span></a>`).join("");
     return `<h1 class="page-title">Цвета</h1><p class="page-lead">${linkify(subInfo["color"].sub.hint)} Оттенки: 深 — тёмный (深蓝色), 浅 — светлый (浅绿色).</p>` +
       (list.length ? `<div class="color-grid">${cards}</div>` : rows([]));
@@ -379,7 +399,7 @@
   }
   function viewHsk() {
     const list = visible();
-    let html = `<h1 class="page-title">По уровню HSK</h1><p class="page-lead">Уровни по стандарту HSK 3.0 (2021). Если у слова в редакции 2025 года другой уровень, он указан в карточке слова.</p>`;
+    let html = `<h1 class="page-title">По уровню HSK</h1><p class="page-lead">Уровни по новому HSK 3.0 (редакция 2026), по тому же списку, что в Pleco. HSK 1 здесь целиком, все 300 слов; с остальных уровней — только слова, которые есть в словаре. Многозначные иероглифы могут стоять на разных уровнях в разных чтениях: 还 hái — HSK 1, 还 huán — HSK 3.</p>`;
     [1, 2, 3, 4, 5, 6, 7, 0].forEach(L => {
       const part = list.filter(w => L === 0 ? !w.lvl : w.lvl === L).sort(byPinyin);
       if (!part.length) return;
@@ -397,6 +417,103 @@
       `<span class="m">${esc(x.rd[0][1])}</span><span class="k">${nWords(x.n)}</span></a>`).join("");
     return `<h1 class="page-title">Иероглифы</h1><p class="page-lead">Все иероглифы из слов словаря: чаще всего встречающиеся — первыми. Нажми на иероглиф, чтобы увидеть все слова с ним и составить сочетания.</p>` +
       (list.length ? `<div class="char-grid">${tiles}</div>` : rows([]));
+  }
+
+  // ================= правила: разметка =================
+  function inline(text, cur) {
+    return String(text).split("**").map((p, k) => k % 2 ? `<b>${linkify(p, cur)}</b>` : linkify(p, cur)).join("");
+  }
+  function formulaHTML(src, cur) {
+    const toks = src.split(/\s+(\+|→|=)\s+/);
+    return `<div class="formula">` + toks.map((t, k) => {
+      if (k % 2) return `<span class="f-op">${esc(t)}</span>`;
+      const tt = t.trim(), opt = /^\(.*\)$/.test(tt);
+      return `<span class="f-part${opt ? " opt" : ""}"${opt ? ' title="можно опустить"' : ""}>${inline(opt ? tt.slice(1, -1) : tt, cur)}</span>`;
+    }).join("") + `</div>`;
+  }
+  function splitEx(line) {
+    let k = line.indexOf(" = ");
+    if (k < 0) k = line.indexOf("=");
+    if (k < 0) return [line.trim(), ""];
+    return [line.slice(0, k).trim(), line.slice(k).replace(/^\s*=\s*/, "").trim()];
+  }
+  function ruleBodyHTML(body, cur) {
+    const lines = String(body).split("\n");
+    let html = "", k = 0;
+    const take = (pred) => { const out = []; while (k < lines.length && pred(lines[k])) out.push(lines[k++]); return out; };
+    while (k < lines.length) {
+      const l = lines[k];
+      if (!l.trim()) { k++; continue; }
+      if (l.startsWith("|")) {
+        const rows = take(x => x.startsWith("|")).map(x => x.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim()));
+        const cell = (c, tag) => `<${tag}${c === "—" || c === "" ? ' class="nil"' : ""}>${inline(c, cur)}</${tag}>`;
+        html += `<div class="tbl-wrap"><table class="rtable"><thead><tr>${rows[0].map(c => cell(c, "th")).join("")}</tr></thead><tbody>` +
+          rows.slice(1).map(r => `<tr>${r.map(c => cell(c, "td")).join("")}</tr>`).join("") + `</tbody></table></div>`;
+      } else if (l.startsWith("ex:")) {
+        const exs = take(x => x.startsWith("ex:")).map(x => splitEx(x.slice(3)));
+        html += exList(exs, cur);
+      } else if (l.startsWith("tone:")) {
+        const ts = take(x => x.startsWith("tone:")).map(x => x.slice(5).split("|").map(c => c.trim()));
+        html += `<div class="tones">` + ts.map(([h, a, b]) =>
+          `<div class="tone-row"><span class="hz">${linkify(h, cur)}</span><span class="py">${esc(a)}</span>` +
+          `<span class="arr" aria-label="произносится">→ произносится</span><span class="py say">${esc(b)}</span></div>`).join("") + `</div>`;
+      } else if (l.startsWith("x:")) {
+        const [zh, note] = splitEx(l.slice(2)); k++;
+        html += `<p class="x-line"><span class="x-mark" aria-label="неправильно">×</span><span class="hz">${esc(zh)}</span>${note ? ` <span class="muted">— ${esc(note)}</span>` : ""}</p>`;
+      } else if (l.startsWith("= ")) {
+        html += formulaHTML(l.slice(2), cur); k++;
+      } else if (l.startsWith("- ")) {
+        html += `<ul class="r-list">${take(x => x.startsWith("- ")).map(x => `<li>${inline(x.slice(2), cur)}</li>`).join("")}</ul>`;
+      } else if (l.startsWith("> ")) {
+        html += `<p class="tip">${inline(l.slice(2), cur)}</p>`; k++;
+      } else if (l.startsWith("! ")) {
+        html += `<p class="trap"><span class="trap-h">Внимание</span>${inline(l.slice(2), cur)}</p>`; k++;
+      } else if (l.startsWith("## ")) {
+        html += `<h4 class="rule-sub">${inline(l.slice(3), cur)}</h4>`; k++;
+      } else {
+        html += `<p>${inline(l, cur)}</p>`; k++;
+      }
+    }
+    return html;
+  }
+  function ruleHTML(r, opt) {
+    opt = opt || {};
+    const tags = (r.my ? `<span class="tag my">из тетради</span>` : "") + (opt.sec ? `<span class="tag">${esc(secTitle(r.sec))}</span>` : "");
+    const words = r.members.length ? `<div class="rule-words"><span class="rw-h">Слова к правилу</span><div class="chips">${
+      [...new Map(r.members.map(w => [w.h, w])).values()].map(w =>
+        `<a class="chip${opt.cur && w.h === opt.cur ? " cur" : ""}" href="${href(w.h)}" title="${esc(w.r)}"><span class="hz">${esc(w.h)}</span><span class="py">${esc(pyOf(w))}</span></a>`).join("")}</div></div>` : "";
+    const T = opt.h1 ? "h1" : "h3";
+    return `<article class="rule" id="${opt.h1 ? "" : "r-" + esc(r.id)}">` +
+      `<header class="rule-head"><${T} class="rule-title"${opt.h1 ? ' id="entry-title"' : ""}>${inline(r.title)}</${T}>${tags ? `<span class="tags">${tags}</span>` : ""}</header>` +
+      `<p class="rule-lead">${inline(r.lead)}</p><div class="rule-body">${ruleBodyHTML(r.body)}</div>${words}</article>`;
+  }
+  const visibleRules = () => RULES.filter(r => !state.onlyMy || r.my);
+  function viewRules() {
+    const list = visibleRules();
+    let toc = "", body = "";
+    RSECS.forEach(sec => {
+      const rs = list.filter(r => r.sec === sec.id);
+      if (!rs.length) return;
+      toc += `<div class="rt-sec"><a class="rt-h" href="#rs-${sec.id}" data-jump="rs-${sec.id}">${esc(sec.title)}</a><ul>` +
+        rs.map(r => `<li><a href="#r-${r.id}" data-jump="r-${r.id}">${inline(r.title)}</a></li>`).join("") + `</ul></div>`;
+      body += `<section class="sec" id="rs-${sec.id}"><h2 class="sec-h">${esc(sec.title)}</h2>` +
+        (sec.hint ? `<p class="hint">${linkify(sec.hint)}</p>` : "") + rs.map(r => ruleHTML(r)).join("") + `</section>`;
+    });
+    const my = RULES.filter(r => r.my).length;
+    return `<h1 class="page-title">Правила</h1><p class="page-lead">Грамматика и произношение: ${my} ${plural(my, "правило", "правила", "правил")} из тетради и ${RULES.length - my} основных правил HSK 1–2. ` +
+      `Ссылки на правила есть и в карточках слов.</p>` +
+      (list.length ? `<nav class="rule-toc" aria-label="Оглавление правил">${toc}</nav>${body}` : `<p class="empty">Нет правил под выбранный фильтр.</p>`);
+  }
+  function ruleLinksHTML(rs) {
+    return `<div class="rule-links">${rs.map(r =>
+      `<a class="rule-link" href="#r=${esc(r.id)}"><span class="rl-t">${inline(r.title)}</span><span class="rl-l">${esc(r.lead)}</span></a>`).join("")}</div>`;
+  }
+  function searchRules(qRaw) {
+    const q = qRaw.trim().toLowerCase().replace(/ё/g, "е");
+    if (!q) return [];
+    if ([...q].some(isHan)) return RULES.filter(r => (rulesOfH.get(q) || []).includes(r) || r.title.includes(q));
+    if (/[а-я]/.test(q)) return RULES.filter(r => (r.title + " " + r.lead).toLowerCase().replace(/ё/g, "е").includes(q));
+    return [];
   }
 
   // ================= поиск =================
@@ -445,12 +562,17 @@
     let html;
     if (found) {
       const q = state.q.trim().toLowerCase().replace(/ё/g, "е");
+      const rs = searchRules(state.q);
       html = `<h1 class="page-title">Поиск: «${esc(state.q.trim())}»</h1>`;
-      html += found.length
-        ? `<p class="page-lead">${nWords(found.length)}. Фильтры при поиске не действуют.</p>` + rows(found, { q })
-        : `<p class="empty">Ничего не нашлось. Попробуй пиньинь без тонов (<b>xuexi</b>), с цифрами тонов (<b>xue2xi2</b>), иероглиф или слово по-русски.</p>`;
+      if (!found.length && !rs.length) {
+        html += `<p class="empty">Ничего не нашлось. Попробуй пиньинь без тонов (<b>xuexi</b>), с цифрами тонов (<b>xue2xi2</b>), иероглиф или слово по-русски.</p>`;
+      } else {
+        html += `<p class="page-lead">${nWords(found.length)}${rs.length ? ` и ${rs.length} ${plural(rs.length, "правило", "правила", "правил")}` : ""}. Фильтры при поиске не действуют.</p>`;
+        if (rs.length) html += `<h2 class="letter">Правила</h2>` + ruleLinksHTML(rs) + (found.length ? `<h2 class="letter">Слова</h2>` : "");
+        html += found.length ? rows(found, { q }) : "";
+      }
     } else {
-      html = ({ pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars }[state.view] || viewCat)();
+      html = ({ pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules }[state.view] || viewCat)();
     }
     listEl.innerHTML = html;
   }
@@ -461,13 +583,15 @@
       mw: vis.filter(w => w.cats.includes("mw")).length,
       color: vis.filter(w => w.cats.includes("color")).length,
       diff: GROUPS.filter(g => g.kind === "diff").length,
+      rules: visibleRules().length,
       chars: Object.keys(CH).filter(c => (containing.get(c) || []).some(passFilter)).length
     };
-    $("#views").innerHTML = VIEWS.map(v =>
-      `<button type="button" class="view-btn" role="tab" data-view="${v.id}" aria-selected="${!state.q && state.view === v.id}">` +
-      `<span>${v.title}</span><span class="cnt">${counts[v.id]}</span></button>`).join("");
+    const btn = v => `<button type="button" class="view-btn" role="tab" data-view="${v.id}" aria-selected="${!state.q && state.view === v.id}">` +
+      `<span>${v.title}</span><span class="cnt">${counts[v.id]}</span></button>`;
+    $("#views").innerHTML = VIEWS.filter(v => !v.ref).map(btn).join("");
+    $("#views2").innerHTML = VIEWS.filter(v => v.ref).map(btn).join("");
     const my = WORDS.filter(w => w.my).length;
-    $("#stats").textContent = `В словаре ${nWords(WORDS.length)}, из них ${my} из тетради; ${Object.keys(CH).length} иероглифов.`;
+    $("#stats").textContent = `В словаре ${nWords(WORDS.length)}, из них ${my} из тетради; ${Object.keys(CH).length} иероглифов; ${RULES.length} ${plural(RULES.length, "правило", "правила", "правил")}.`;
   }
 
   // ================= карточка слова =================
@@ -475,18 +599,24 @@
   let lastFocus = null;
   const ICON_SOUND = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
 
-  function senseHTML(w) {
+  // Плашка цвета; "rainbow" — радуга для 彩色
+  function swatch(w, cls, attrs) {
+    if (!w.color) return "";
+    const a = attrs || "";
+    return w.color === "rainbow" ? `<span class="${cls} rainbow"${a}></span>` : `<span class="${cls}" style="background:${esc(w.color)}"${a}></span>`;
+  }
+  function sayBtn(h, py, label) {
+    return `<button type="button" class="say-mini" data-say="${esc(h)}" data-py="${esc(py)}" aria-label="Послушать: ${esc(label || h)}" title="Послушать">${ICON_SOUND}</button>`;
+  }
+  function senseHTML(w, idx, all) {
     const say = spoken(w);
     const tags = w.cats.map(c => subInfo[c]
       ? `<a class="tag" href="#" data-goto-cat="${esc(c)}">${esc(subInfo[c].pos.title === subInfo[c].sub.title ? subInfo[c].pos.title : subInfo[c].pos.title + " · " + subInfo[c].sub.title.toLowerCase())}</a>` : "").join("");
-    let lvl = "";
-    if (w.hsk) lvl += `<span class="tag">HSK ${w.hsk}</span>`;
-    if (w.hsk25 && w.hsk25 !== w.hsk) lvl += `<span class="tag" title="Уровень в редакции HSK 2025 года">HSK-2025: ${w.hsk25}</span>`;
-    if (!w.hsk && !w.hsk25) lvl += `<span class="tag">вне HSK</span>`;
+    const lvl = w.hsk ? `<span class="tag">HSK ${w.hsk === 7 ? "7–9" : w.hsk}</span>` : `<span class="tag">вне HSK</span>`;
     return `<div class="e-sense">` +
-      `<div><span class="e-py">${esc(pyOf(w))}</span>` +
-      (say ? `<span class="e-say" title="Тон меняется по правилам: 一 и 不 перед 4-м тоном, два 3-х тона подряд">произносится <span class="py">${esc(say)}</span></span>` : "") + `</div>` +
-      `<p class="e-ru">${w.color ? `<span class="swatch" style="background:${esc(w.color)}"></span> ` : ""}${esc(w.r)}</p>` +
+      `<div><span class="e-py">${esc(pyOf(w))}</span>${all && all.length > 1 ? sayBtn(w.h, w.p, `${w.h} ${pyOf(w)}`) : ""}` +
+      (say ? `<span class="e-say">произносится <a class="py" href="#r=${say.rule}" title="Почему: ${esc((ruleById.get(say.rule) || {}).title || "")}">${esc(say.py)}</a></span>` : "") + `</div>` +
+      `<p class="e-ru">${w.color ? swatch(w, "swatch") + " " : ""}${esc(w.r)}</p>` +
       (w.n ? `<p class="e-note">${linkify(w.n, w.h)}</p>` : "") +
       `<div class="e-tags">${w.my ? `<span class="tag my">из моей тетради</span>` : ""}${tags}${lvl}` +
       `<span class="tag" title="Дата добавления">${esc(fmtDate(w.d))}</span></div>` +
@@ -502,16 +632,17 @@
         const rd = syl[k] ? charReading(c, syl[k]) : (CH[c] || [])[0];
         const n = (containing.get(c) || []).length;
         const other = (CH[c] || []).filter(r => r !== rd).map(r => `${r[0]} — ${r[1]}`).join("; ");
-        return `<a class="bk" href="${href(c)}"><span class="hz">${esc(c)}</span>` +
+        return `<div class="bk-cell"><a class="bk" href="${href(c)}"><span class="hz">${esc(c)}</span>` +
           `<span><span class="py">${esc(rd ? rd[0] : "")}</span> — <span class="m">${esc(rd ? rd[1] : "нет в словаре иероглифов")}</span></span>` +
-          `<span class="more">${other ? "другое чтение: " + esc(other) + ". " : ""}${n > 1 ? "Ещё " + nWords(n - 1) + " с этим иероглифом" : ""}</span></a>`;
+          `<span class="more">${other ? "другое чтение: " + esc(other) + ". " : ""}${n > 1 ? "Ещё " + nWords(n - 1) + " с этим иероглифом" : ""}</span></a>` +
+          (rd ? sayBtn(c, rd[0], `${c} ${rd[0]}`) : "") + `</div>`;
       }).join("") + `</div></section>`;
   }
   function readingsHTML(c) {
     const rd = CH[c];
     if (!rd) return "";
     return `<section class="e-sec"><h2 class="e-sec-h">Иероглиф ${esc(c)}: ${rd.length > 1 ? "чтения и значения" : "значение"}</h2>` +
-      `<ul class="readings">${rd.map(r => `<li><span class="py">${esc(r[0])}</span>${esc(r[1])}</li>`).join("")}</ul></section>`;
+      `<ul class="readings">${rd.map(r => `<li>${sayBtn(c, r[0], `${c} ${r[0]}`)}<span class="py">${esc(r[0])}</span>${esc(r[1])}</li>`).join("")}</ul></section>`;
   }
   // Сочетания: слова, в которые входит h, в виде «часть + h + часть = слово»
   function piece(s) {
@@ -564,6 +695,7 @@
     const add = e => { if (out.length < 6 && !own.has(e[0]) && e[0].includes(h) && !out.some(x => x[0] === e[0])) out.push(e); };
     WORDS.forEach(w => (w.ex || []).forEach(add));
     GROUPS.forEach(g => (g.ex || []).forEach(add));
+    RULES.forEach(r => String(r.body).split("\n").filter(l => l.startsWith("ex:")).forEach(l => add(splitEx(l.slice(3)))));
     if (!out.length) return "";
     return `<section class="e-sec"><h2 class="e-sec-h">Встречается в примерах</h2>${exList(out, h)}</section>`;
   }
@@ -574,12 +706,14 @@
     const hzLinks = [...h].length > 1 ? [...h].map(c => `<a href="${href(c)}" title="Иероглиф ${esc(c)}">${esc(c)}</a>`).join("") : esc(h);
     const groups = [...new Set(entries.flatMap(w => groupsOf.get(w) || []))];
     let html = `<div class="sheet-bar"><button type="button" class="btn" data-close aria-label="Закрыть карточку">✕ Закрыть</button>` +
-      `<span><button type="button" class="btn" data-say="${esc(h)}">${ICON_SOUND}Послушать</button></span></div>`;
+      `<span><button type="button" class="btn" data-say="${esc(h)}" data-py="${esc(entries[0] ? entries[0].p : (CH[h] || [[""]])[0][0])}">${ICON_SOUND}Послушать</button></span></div>`;
     html += `<div class="e-head"><h1 class="e-hz" id="entry-title">${hzLinks}</h1></div>`;
     if (entries.length) html += entries.map(senseHTML).join("");
     else html += `<p class="e-ru muted">Отдельного слова ${esc(h)} в словаре нет — это иероглиф, который встречается в словах ниже.</p>`;
     html += breakdownHTML(h, entries);
     if (isChar) html += readingsHTML(h);
+    const rs = rulesOfH.get(h) || [];
+    if (rs.length) html += `<section class="e-sec"><h2 class="e-sec-h">Правила</h2>${ruleLinksHTML(rs)}</section>`;
     html += groups.map(g => `<div class="e-sec">${groupBox(g, entries.find(w => g.members.includes(w)))}</div>`).join("");
     html += combosHTML(h);
     html += siblingsHTML(h);
@@ -593,6 +727,19 @@
     sheet.focus({ preventScroll: true });
     document.title = `${h} — 字典`;
   }
+  function openRule(id) {
+    const r = ruleById.get(id);
+    if (!r) { closeEntry(); return; }
+    sheet.innerHTML = `<div class="sheet-bar"><button type="button" class="btn" data-close aria-label="Закрыть правило">✕ Закрыть</button>` +
+      `<button type="button" class="btn" data-goto-rule="${esc(r.id)}">Все правила</button></div>` +
+      `<p class="e-kicker">Правило · ${esc(secTitle(r.sec))}</p>` + ruleHTML(r, { h1: true });
+    if (sheet.hidden) lastFocus = document.activeElement;
+    sheet.hidden = false; backdrop.hidden = false;
+    document.body.style.overflow = "hidden";
+    sheet.scrollTop = 0;
+    sheet.focus({ preventScroll: true });
+    document.title = `${r.title.replace(/\*\*/g, "")} — 字典`;
+  }
   function closeEntry() {
     if (sheet.hidden) return;
     sheet.hidden = true; backdrop.hidden = true; sheet.innerHTML = "";
@@ -602,17 +749,125 @@
   }
 
   // ================= звук и порядок черт =================
-  function speak(text) {
-    if (!("speechSynthesis" in window)) { alert("Браузер не умеет произносить текст."); return; }
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = "zh-CN"; u.rate = 0.8;
-    const v = speechSynthesis.getVoices().find(v => /^zh(-|_)?(CN|Hans)?/i.test(v.lang));
-    if (v) u.voice = v;
-    else if (speechSynthesis.getVoices().length) {
-      const b = sheet.querySelector("[data-say]");
-      if (b) b.title = "В системе нет китайского голоса — установи его в настройках языка ОС.";
+  // Сначала запись носителя целого слова, иначе слово собирается из записей слогов
+  // (с учётом изменения тонов), и только если чего-то нет — голос браузера.
+  const AUD = window.AUDIO || { s: [], w: [] };
+  const AS = new Set(AUD.s), AW = new Set(AUD.w);
+  const wid = h => [...h].map(c => c.codePointAt(0).toString(16)).join("-");
+  function sylClip(base, tone, prev, last) {
+    if (base === "r") return AS.has("er2") ? { src: "audio/s/er2.mp3", cut: 0.45, gain: 0.6, lap: 0.08 } : null;
+    if (tone === 5) {
+      if (AS.has(base + "5")) return { src: `audio/s/${base}5.mp3`, gain: 0.8 };
+      // лёгкий тон: коротко и тише; после 3-го тона он выше, после остальных — ниже
+      const t = prev === 3 || prev === undefined ? 1 : 3;
+      return AS.has(base + t) ? { src: `audio/s/${base}${t}.mp3`, cut: t === 3 ? 0.45 : 0.55, gain: 0.7 } : null;
     }
-    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    if (!AS.has(base + tone)) return null;
+    // 3-й тон не в конце слова звучит «половинкой»: только низкая часть
+    return { src: `audio/s/${base}${tone}.mp3`, cut: tone === 3 && !last ? 0.6 : 0 };
+  }
+  function planSay(h, py) {
+    const syl = String(py || "").trim().split(/\s+/).filter(Boolean);
+    if ([...h].length > 1 && AW.has(h)) return [{ src: `audio/w/${wid(h)}.mp3` }];
+    if (!syl.length || syl.length !== [...h].length) return null;
+    const { info, out } = sandhi({ h, syl });
+    const clips = info.map((x, k) => sylClip(x.base, out[k], out[k - 1], k === info.length - 1 || info[k + 1].base === "r"));
+    return clips.every(Boolean) ? clips : null;
+  }
+  let actx = null, live = [], liveEl = null, sayToken = 0;
+  function audioCtx() {
+    if (!actx) { const C = window.AudioContext || window.webkitAudioContext; if (C) actx = new C(); }
+    return actx;
+  }
+  const bufs = new Map();
+  function loadBuf(src) {
+    if (!bufs.has(src)) {
+      const p = fetch(src).then(r => { if (!r.ok) throw new Error(src); return r.arrayBuffer(); })
+        .then(b => new Promise((ok, no) => audioCtx().decodeAudioData(b, ok, no)));
+      p.catch(() => bufs.delete(src));
+      bufs.set(src, p);
+    }
+    return bufs.get(src);
+  }
+  function stopSound() {
+    sayToken++;
+    live.forEach(n => { try { n.stop(); } catch (e) { /* уже остановлен */ } });
+    live = [];
+    if (liveEl) { liveEl.pause(); liveEl = null; }
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+  }
+  async function playBuffers(clips, token) {
+    // открыт как файл: fetch к локальным файлам запрещён, сразу идём через <audio>
+    if (location.protocol === "file:") throw new Error("file://");
+    const c = audioCtx();
+    if (!c) throw new Error("no WebAudio");
+    if (c.state === "suspended") await c.resume();
+    const list = await Promise.all(clips.map(k => loadBuf(k.src)));
+    if (token !== sayToken) return 0;
+    let t = c.currentTime + 0.03;
+    const t0 = t;
+    list.forEach((buf, k) => {
+      const cl = clips[k], dur = buf.duration * (cl.cut || 1), g0 = cl.gain || 1;
+      const src = c.createBufferSource(), g = c.createGain();
+      src.buffer = buf;
+      g.gain.setValueAtTime(g0, t);
+      if (cl.cut) { g.gain.setValueAtTime(g0, Math.max(t, t + dur - 0.05)); g.gain.linearRampToValueAtTime(0, t + dur); }
+      src.connect(g); g.connect(c.destination);
+      src.start(t, 0, dur);
+      live.push(src);
+      const next = clips[k + 1];
+      t += dur - (next ? (next.lap || 0.035) : 0);
+    });
+    return t - t0;
+  }
+  // Запасной путь без Web Audio (например, сайт открыт как файл): по очереди через <audio>
+  function playElements(clips, token) {
+    return new Promise((ok, no) => {
+      let k = 0;
+      const next = () => {
+        if (token !== sayToken) return ok();
+        if (k >= clips.length) return ok();
+        const cl = clips[k++], a = new Audio(cl.src);
+        let done = false;
+        const fin = () => { if (done) return; done = true; a.pause(); next(); };
+        a.volume = Math.min(1, cl.gain || 1);
+        a.onended = fin;
+        a.onerror = () => { if (!done) { done = true; no(new Error(cl.src)); } };
+        if (cl.cut) a.onloadedmetadata = () => setTimeout(fin, a.duration * cl.cut * 1000);
+        liveEl = a;
+        a.play().catch(e => { if (!done) { done = true; no(e); } });
+      };
+      next();
+    });
+  }
+  function zhVoice() {
+    const vs = speechSynthesis.getVoices().filter(v => /^(zh|cmn)/i.test(v.lang) && !/HK|TW|yue/i.test(v.lang + v.name));
+    const pref = [/Xiaoxiao/i, /Yunxi|Xiaoyi|Yunjian|Yunyang/i, /Natural|Online/i, /Google/i, /Tingting|婷婷|Lili|Yu-shu/i];
+    for (const re of pref) { const v = vs.find(v => re.test(v.name)); if (v) return v; }
+    return vs[0] || null;
+  }
+  function ttsSay(text) {
+    if (!("speechSynthesis" in window)) return false;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "zh-CN"; u.rate = 0.85;
+    const v = zhVoice();
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+    return true;
+  }
+  function say(h, py, btn) {
+    stopSound();
+    const token = sayToken;
+    const clips = planSay(h, py);
+    const mark = on => { if (btn) btn.classList.toggle("playing", on); };
+    const fallback = () => { if (token === sayToken && !ttsSay(h) && btn) btn.title = "Не удалось воспроизвести звук"; };
+    if (!clips) { fallback(); return; }
+    mark(true);
+    playBuffers(clips, token)
+      .then(sec => new Promise(ok => setTimeout(ok, sec * 1000)))
+      .catch(() => playElements(clips, token))
+      .catch(fallback)
+      .then(() => mark(false));
   }
   let writerLoading = null;
   function loadWriter() {
@@ -649,25 +904,33 @@
 
   // ================= события =================
   function route() {
-    const m = /^#w=(.+)$/.exec(location.hash);
-    if (m) openEntry(decodeURIComponent(m[1])); else closeEntry();
+    const m = /^#w=(.+)$/.exec(location.hash), r = /^#r=(.+)$/.exec(location.hash);
+    if (m) openEntry(decodeURIComponent(m[1]));
+    else if (r) openRule(decodeURIComponent(r[1]));
+    else closeEntry();
   }
   window.addEventListener("hashchange", route);
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-goto-cat],[data-jump]");
+    const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-goto-cat],[data-goto-rule],[data-jump]");
     if (!t) return;
     if (t.dataset.view) {
       state.view = t.dataset.view; state.q = ""; $("#q").value = "";
       store.set("view", state.view); render(); listEl.focus({ preventScroll: true }); window.scrollTo(0, 0);
     } else if (t.hasAttribute("data-close")) {
       location.hash = "";
-    } else if (t.dataset.say) speak(t.dataset.say);
+    } else if (t.dataset.say) say(t.dataset.say, t.dataset.py, t);
     else if (t.dataset.strokes) showStrokes(t.dataset.strokes, t);
     else if (t.dataset.gotoCat) {
       e.preventDefault();
       state.view = "cat"; state.q = ""; $("#q").value = ""; store.set("view", "cat");
       location.hash = ""; render();
       const el = document.getElementById("c-" + t.dataset.gotoCat.replace(".", "-"));
+      if (el) el.scrollIntoView();
+    } else if (t.dataset.gotoRule) {
+      state.view = "rules"; state.q = ""; $("#q").value = ""; store.set("view", "rules");
+      if (state.onlyMy && !(ruleById.get(t.dataset.gotoRule) || {}).my) { state.onlyMy = false; onlyMy.checked = false; store.set("onlyMy", false); }
+      location.hash = ""; render();
+      const el = document.getElementById("r-" + t.dataset.gotoRule);
       if (el) el.scrollIntoView();
     } else if (t.dataset.jump) {
       e.preventDefault();

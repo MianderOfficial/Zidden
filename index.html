@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字典 — мой китайский словарь</title>
+<meta name="description" content="Личный словарь китайского: HSK 1 (3.0) и слова из тетради, разбор по иероглифам, сочетания, «не путать».">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='6' fill='%23bf3427'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='white' font-family='serif'%3E%E5%AD%97%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/lxgwwenkaigbscreen.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#list">К списку слов</a>
+
+<header class="top">
+  <a class="logo" href="#" aria-label="字典 — на главную">
+    <span class="logo-box">
+      <span class="logo-z">字</span>
+      <svg class="logo-wave" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10 Q 9 2 16 10 T 30 10 T 44 10 T 58 10 T 72 10 T 86 10 T 100 10 T 114 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span class="logo-z">典</span>
+    </span>
+    <span class="logo-sub">мой китайский словарь</span>
+  </a>
+  <div class="search">
+    <label class="vh" for="q">Поиск</label>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Иероглиф, пиньинь (laoshi, hao3) или по-русски">
+    <kbd class="search-key" aria-hidden="true">/</kbd>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="side" aria-label="Порядок и фильтры">
+    <div class="side-block">
+      <h2 class="side-h">Порядок</h2>
+      <div class="views" id="views" role="tablist"></div>
+    </div>
+    <div class="side-block filters">
+      <h2 class="side-h">Показывать</h2>
+      <label class="check"><input type="checkbox" id="onlyMy"> только слова из моей тетради</label>
+      <label class="check"><input type="checkbox" id="showParts" checked> разбор по иероглифам в списке</label>
+      <label class="sel">Уровень HSK
+        <select id="hsk">
+          <option value="">все слова</option>
+          <option value="1">HSK 1</option>
+          <option value="2">HSK 2</option>
+          <option value="3">HSK 3</option>
+          <option value="4">HSK 4 и выше</option>
+          <option value="0">вне HSK</option>
+        </select>
+      </label>
+    </div>
+    <p class="side-stats" id="stats"></p>
+  </nav>
+
+  <main class="page" id="list" tabindex="-1" aria-live="polite"></main>
+</div>
+
+<div class="sheet-backdrop" id="backdrop" hidden></div>
+<aside class="sheet" id="entry" role="dialog" aria-modal="true" aria-labelledby="entry-title" hidden></aside>
+
+<script src="data/categories.js"></script>
+<script src="data/chars.js"></script>
+<script src="data/words.js"></script>
+<script src="data/groups.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

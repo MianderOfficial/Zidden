@@ -706,7 +706,8 @@
     const hzLinks = [...h].length > 1 ? [...h].map(c => `<a href="${href(c)}" title="Иероглиф ${esc(c)}">${esc(c)}</a>`).join("") : esc(h);
     const groups = [...new Set(entries.flatMap(w => groupsOf.get(w) || []))];
     let html = `<div class="sheet-bar"><button type="button" class="btn" data-close aria-label="Закрыть карточку">✕ Закрыть</button>` +
-      `<span><button type="button" class="btn" data-say="${esc(h)}" data-py="${esc(entries[0] ? entries[0].p : (CH[h] || [[""]])[0][0])}">${ICON_SOUND}Послушать</button></span></div>`;
+      `<span><button type="button" class="btn" data-say="${esc(h)}" data-py="${esc(entries[0] ? entries[0].p : (CH[h] || [[""]])[0][0])}"` +
+      ` title="${ATTS.has(h) ? "Синтез речи: тоны взяты из словаря" : "Запись носителя языка"}">${ICON_SOUND}Послушать</button></span></div>`;
     html += `<div class="e-head"><h1 class="e-hz" id="entry-title">${hzLinks}</h1></div>`;
     if (entries.length) html += entries.map(senseHTML).join("");
     else html += `<p class="e-ru muted">Отдельного слова ${esc(h)} в словаре нет — это иероглиф, который встречается в словах ниже.</p>`;
@@ -749,13 +750,14 @@
   }
 
   // ================= звук и порядок черт =================
-  // Сначала запись носителя целого слова, иначе слово собирается из записей слогов
-  // (с учётом изменения тонов), и только если чего-то нет — голос браузера.
+  // Каждое слово записано целиком (носитель или синтез с тонами из словаря), отдельные
+  // иероглифы — записи слогов. Если записи нет — слово собирается из слогов, а если нет
+  // и их — читает голос браузера.
   const AUD = window.AUDIO || { s: [], w: [] };
-  const AS = new Set(AUD.s), AW = new Set(AUD.w);
+  const AS = new Set(AUD.s), AW = new Set(AUD.w), ATTS = new Set(AUD.tts || []);
   const wid = h => [...h].map(c => c.codePointAt(0).toString(16)).join("-");
   function sylClip(base, tone, prev, last) {
-    if (base === "r") return AS.has("er2") ? { src: "audio/s/er2.mp3", cut: 0.45, gain: 0.6, lap: 0.08 } : null;
+    if (base === "r") return AS.has("r5") ? { src: "audio/s/r5.mp3", gain: 0.7 } : null;
     if (tone === 5) {
       if (AS.has(base + "5")) return { src: `audio/s/${base}5.mp3`, gain: 0.8 };
       // лёгкий тон: коротко и тише; после 3-го тона он выше, после остальных — ниже
@@ -770,6 +772,11 @@
     const syl = String(py || "").trim().split(/\s+/).filter(Boolean);
     if ([...h].length > 1 && AW.has(h)) return [{ src: `audio/w/${wid(h)}.mp3` }];
     if (!syl.length || syl.length !== [...h].length) return null;
+    if (syl.length === 1) {
+      const x = sylInfo(syl[0]), k = x.base + x.tone;
+      return AS.has(k) ? [{ src: `audio/s/${k}.mp3` }] : null;
+    }
+    // запасной путь (если для слова нет записи): по слогам с паузами между ними
     const { info, out } = sandhi({ h, syl });
     const clips = info.map((x, k) => sylClip(x.base, out[k], out[k - 1], k === info.length - 1 || info[k + 1].base === "r"));
     return clips.every(Boolean) ? clips : null;
@@ -815,8 +822,7 @@
       src.connect(g); g.connect(c.destination);
       src.start(t, 0, dur);
       live.push(src);
-      const next = clips[k + 1];
-      t += dur - (next ? (next.lap || 0.035) : 0);
+      if (clips[k + 1]) t += dur + 0.07; else t += dur;
     });
     return t - t0;
   }
@@ -903,13 +909,23 @@
   }
 
   // ================= события =================
+  let routed = null;
   function route() {
+    if (location.hash === routed) return;
+    routed = location.hash;
     const m = /^#w=(.+)$/.exec(location.hash), r = /^#r=(.+)$/.exec(location.hash);
     if (m) openEntry(decodeURIComponent(m[1]));
     else if (r) openRule(decodeURIComponent(r[1]));
     else closeEntry();
   }
   window.addEventListener("hashchange", route);
+  window.addEventListener("popstate", route);
+  // Закрыть карточку, убрав #w=… из адреса. Через location.hash = "" нельзя:
+  // браузер тогда прокручивает страницу в самый верх.
+  function clearHash() {
+    if (location.hash) history.pushState(null, "", location.pathname + location.search);
+    route();
+  }
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-goto-cat],[data-goto-rule],[data-jump]");
     if (!t) return;
@@ -917,19 +933,19 @@
       state.view = t.dataset.view; state.q = ""; $("#q").value = "";
       store.set("view", state.view); render(); listEl.focus({ preventScroll: true }); window.scrollTo(0, 0);
     } else if (t.hasAttribute("data-close")) {
-      location.hash = "";
+      clearHash();
     } else if (t.dataset.say) say(t.dataset.say, t.dataset.py, t);
     else if (t.dataset.strokes) showStrokes(t.dataset.strokes, t);
     else if (t.dataset.gotoCat) {
       e.preventDefault();
       state.view = "cat"; state.q = ""; $("#q").value = ""; store.set("view", "cat");
-      location.hash = ""; render();
+      clearHash(); render();
       const el = document.getElementById("c-" + t.dataset.gotoCat.replace(".", "-"));
       if (el) el.scrollIntoView();
     } else if (t.dataset.gotoRule) {
       state.view = "rules"; state.q = ""; $("#q").value = ""; store.set("view", "rules");
       if (state.onlyMy && !(ruleById.get(t.dataset.gotoRule) || {}).my) { state.onlyMy = false; onlyMy.checked = false; store.set("onlyMy", false); }
-      location.hash = ""; render();
+      clearHash(); render();
       const el = document.getElementById("r-" + t.dataset.gotoRule);
       if (el) el.scrollIntoView();
     } else if (t.dataset.jump) {
@@ -938,9 +954,9 @@
       if (el) el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }
   });
-  backdrop.addEventListener("click", () => { location.hash = ""; });
+  backdrop.addEventListener("click", clearHash);
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !sheet.hidden) { location.hash = ""; }
+    if (e.key === "Escape" && !sheet.hidden) clearHash();
     else if (e.key === "/" && document.activeElement !== $("#q") && !/input|select|textarea/i.test(document.activeElement.tagName)) {
       e.preventDefault(); $("#q").focus();
     }

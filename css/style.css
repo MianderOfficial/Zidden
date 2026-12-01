@@ -1,4 +1,4 @@
-/* 字典 — тетрадь в клетку, синяя ручка, красная печать */
+/* Zidden (字典) — тетрадь в клетку, синяя ручка, красная печать */
 :root {
   --paper: #fbfcff;
   --desk: #e9edf4;
@@ -44,7 +44,16 @@ button, input, select { font: inherit; color: inherit; }
   background: var(--paper); font-family: var(--hz); font-size: 28px; line-height: 1;
 }
 .logo-wave { width: 64px; height: 14px; color: var(--seal); }
-.logo-sub { font-size: 15px; color: var(--muted); }
+.logo-text { display: flex; flex-direction: column; line-height: 1.15; }
+.logo-name { font-size: 22px; font-weight: 600; color: var(--ink); letter-spacing: .01em; }
+.logo-sub { font-size: 13.5px; color: var(--muted); }
+.icon-btn {
+  display: grid; place-items: center; width: 42px; height: 42px; flex: none; padding: 0; cursor: pointer;
+  border: 1.5px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink);
+}
+.icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.icon-btn:hover { border-color: var(--pen); color: var(--pen); }
+.top-tools, .search-close, .side-head { display: none; }
 .search { position: relative; flex: 1 1 380px; max-width: 640px; }
 .search input {
   width: 100%; height: 48px; padding: 0 44px 0 16px; border: 2px solid var(--rule); border-radius: 10px;
@@ -337,39 +346,68 @@ a.lk, .hzi { font-family: var(--hz); font-size: 1.1em; }
 .e-say a.py { text-decoration: none; border-bottom: 1px dashed var(--pen); }
 
 @media (max-width: 900px) {
-  .top { padding: 14px 16px; gap: 12px; }
+  /* шапка: всегда сверху, поиск раскрывается по кнопке */
+  .top {
+    position: sticky; top: 0; z-index: 15; flex-wrap: nowrap; gap: 10px; padding: 8px 12px; max-width: none;
+    background: rgba(233,237,244,.93); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    border-bottom: 1px solid rgba(184,195,216,.55);
+  }
+  .logo { gap: 10px; min-width: 0; }
+  .logo-box { font-size: 20px; padding: 3px 8px 4px; border-right-width: 4px; gap: 4px; }
+  .logo-wave { width: 34px; height: 12px; }
+  .logo-name { font-size: 19px; }
   .logo-sub { display: none; }
-  .layout { grid-template-columns: minmax(0, 1fr); padding: 0 10px 40px; gap: 12px; }
-  .side { position: static; max-height: none; overflow: visible; }
-  .views { flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 4px; scrollbar-width: thin; }
-  .view-btn { flex: none; width: auto; background: rgba(255,255,255,.55); border-radius: 99px; padding: 6px 12px; }
-  .view-btn[aria-selected="true"] { box-shadow: inset 0 0 0 2px var(--pen); }
-  .side-block + .side-block { margin-top: 12px; }
-  .filters { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
-  .filters .side-h { display: none; }
-  .check { margin: 0; font-size: 14px; }
-  .sel { flex-direction: row; align-items: center; font-size: 14px; margin: 0; }
-  .sel select { width: auto; }
-  .side-stats { display: none; }
+  .search { display: none; flex: 1 1 auto; min-width: 0; max-width: none; }
+  .top.search-open .search { display: block; }
+  .top.search-open .logo-text, .top.search-open #searchBtn { display: none; }
+  .search input { height: 42px; font-size: 16px; padding: 0 46px 0 12px; }
+  .search-key { display: none; }
+  .search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+  .search-close { display: grid; position: absolute; right: 3px; top: 3px; width: 36px; height: 36px; border: 0; background: none; }
+  .top-tools { display: flex; gap: 6px; margin-left: auto; flex: none; }
+  .layout { grid-template-columns: minmax(0, 1fr); padding: 12px 10px 40px; gap: 12px; }
+  html { scroll-padding-top: 70px; }
+
+  /* разделы и фильтры — шторка справа */
+  .side {
+    position: fixed; top: 0; right: 0; bottom: 0; width: min(330px, 88vw); max-height: none; z-index: 30;
+    overflow-y: auto; overscroll-behavior: contain; background: var(--paper); padding: 0 14px 28px;
+    box-shadow: -18px 0 40px -20px rgba(24,33,61,.55);
+    transform: translateX(105%); visibility: hidden; transition: transform .24s ease, visibility 0s linear .24s;
+  }
+  html.nav-open { overflow: hidden; }
+  html.nav-open .side { transform: none; visibility: visible; transition: transform .24s ease; }
+  .nav-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(24,33,61,.35); }
+  .side-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    position: sticky; top: 0; z-index: 1; background: var(--paper); margin: 0 -14px 10px; padding: 12px 14px 10px;
+    border-bottom: 1px solid var(--grid);
+  }
+  .side-brand { font-size: 14px; color: var(--muted); }
+  .side-brand b { font-size: 18px; color: var(--ink); font-weight: 600; margin-right: 4px; }
+  .view-btn { padding: 10px 12px; font-size: 16px; }
+  .side-block + .side-block { margin-top: 18px; }
+  .side .sel select { width: 100%; padding: 8px; }
+  .check { font-size: 15px; }
   .page { padding: var(--cell) 14px calc(var(--cell) * 2); }
   .row-main .ru { flex-basis: 100%; }
   .tags { margin-left: 0; }
   .parts, .row-ex { padding-left: 14px; }
   .sheet { padding: 16px 18px 40px; }
   .e-hz { font-size: 60px; }
-  .side-block .side-h { display: none; }
   .rule { padding: 14px 14px 12px; }
   .rule-toc { padding: 12px 14px; }
   .rtable { font-size: 14px; }
   .rtable th, .rtable td { padding: 5px 8px; }
   .rtable td:last-child { min-width: 11em; }
 }
+@media (prefers-reduced-motion: reduce) { .side { transition: none !important; } }
 @media (prefers-reduced-motion: no-preference) {
   .sheet:not([hidden]) { animation: sheet-in .22s ease-out; }
   @keyframes sheet-in { from { transform: translateX(28px); opacity: .4; } to { transform: none; opacity: 1; } }
 }
 @media print {
-  .side, .top .search, .sheet, .sheet-backdrop { display: none !important; }
+  .side, .top .search, .top-tools, .sheet, .sheet-backdrop, .nav-backdrop { display: none !important; }
   .layout { display: block; }
   body { background: #fff; }
 }
@@ -409,7 +447,10 @@ a.lk, .hzi { font-family: var(--hz); font-size: 1.1em; }
 .seg { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; margin: 0 0 var(--cell); background: #fff; border: 1.5px solid var(--rule); border-radius: 10px; }
 .seg-btn { border: 0; background: none; padding: 5px 12px; border-radius: 7px; cursor: pointer; font-size: 14.5px; color: var(--text); }
 .seg-btn:hover { color: var(--pen); }
-.seg-btn[aria-checked="true"], .seg-btn[aria-selected="true"] { background: var(--ink); color: #fff; }
+.seg-btn[aria-checked="true"], .seg-btn[aria-selected="true"], .seg-btn[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.seg-sm { align-items: center; margin: 6px 0 0; }
+.seg-sm > span { padding: 0 4px 0 8px; }
+.seg-sm .seg-btn { padding: 3px 10px; font-size: 13.5px; }
 .btn-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .btn.danger { color: var(--seal); }
 .btn.danger:hover { border-color: var(--seal); }
@@ -428,7 +469,7 @@ kbd { font: 11px/16px var(--ui); padding: 0 5px; border: 1px solid var(--rule); 
 .rt-glyph .hz { font-size: 40px; }
 .rt-glyph .rt-v { display: block; font-size: 16px; color: var(--muted); margin-top: 4px; letter-spacing: .1em; }
 .rt-text { min-width: 0; line-height: 1.3; }
-.rt-text .m { display: block; font-weight: 500; color: var(--ink); }
+.rt-text .m { display: block; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; hyphens: auto; }
 .rt-nm { display: block; font-size: 13.5px; }
 .rt-nm .hz { font-size: 15px; }
 .rt-nm .py { font-size: 13px; }
@@ -648,8 +689,9 @@ button.set-chip { border: 0; cursor: pointer; font: inherit; font-size: 14px; }
 .tr-result { text-align: left; }
 .tr-end { margin-top: 18px; }
 @media (max-width: 900px) {
-  .rad-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-  .rtile { grid-template-columns: 48px 1fr; }
+  .rad-grid { grid-template-columns: repeat(auto-fill, minmax(155px, 1fr)); }
+  .rtile { grid-template-columns: 40px 1fr; gap: 8px; padding: 8px; }
+  .rt-text .m { font-size: 15px; }
   .rt-glyph .hz { font-size: 32px; }
   .fcard { padding: 18px 14px 20px; min-height: 180px; }
   .fc-hz { font-size: 64px; }
@@ -664,3 +706,5 @@ button.set-chip { border: 0; cursor: pointer; font: inherit; font-size: 14px; }
   .tr-opts .sel { flex: 1 1 140px; }
 }
 @media (prefers-reduced-motion: reduce) { .tr-progress i { transition: none; } }
+/* на сенсорных экранах подсказки клавиш не нужны */
+@media (hover: none) and (pointer: coarse) { .btn-go kbd, .grade kbd, .opt kbd, .tone-btn kbd { display: none; } }

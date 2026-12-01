@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>字典 — мой китайский словарь</title>
-<meta name="description" content="Личный словарь китайского: HSK 1 (HSK 3.0, 2026) и слова из тетради, разбор по иероглифам, ключи, сочетания, «не путать», правила и тренажёр с карточками.">
+<title>Zidden 字典 — мой китайский словарь</title>
+<meta name="description" content="Zidden — личный словарь китайского: HSK 1 (HSK 3.0, 2026) и слова из тетради, разбор по иероглифам, ключи, сочетания, «не путать», правила и тренажёр с карточками.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='6' fill='%23bf3427'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='white' font-family='serif'%3E%E5%AD%97%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -16,23 +16,32 @@
 <a class="skip" href="#list">К списку слов</a>
 
 <header class="top">
-  <a class="logo" href="#" aria-label="字典 — на главную">
-    <span class="logo-box">
+  <a class="logo" href="#" aria-label="Zidden — на главную">
+    <span class="logo-box" aria-hidden="true">
       <span class="logo-z">字</span>
       <svg class="logo-wave" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10 Q 9 2 16 10 T 30 10 T 44 10 T 58 10 T 72 10 T 86 10 T 100 10 T 114 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
       <span class="logo-z">典</span>
     </span>
-    <span class="logo-sub">мой китайский словарь</span>
+    <span class="logo-text"><span class="logo-name">Zidden</span><span class="logo-sub">мой китайский словарь</span></span>
   </a>
   <div class="search">
     <label class="vh" for="q">Поиск</label>
     <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Иероглиф, пиньинь (laoshi, hao3) или по-русски">
     <kbd class="search-key" aria-hidden="true">/</kbd>
+    <button type="button" class="icon-btn search-close" id="searchClose" aria-label="Закрыть поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="top-tools">
+    <button type="button" class="icon-btn" id="searchBtn" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+    <button type="button" class="icon-btn" id="menuBtn" aria-label="Разделы и фильтры" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
 </header>
 
 <div class="layout">
-  <nav class="side" aria-label="Разделы и фильтры">
+  <nav class="side" id="side" aria-label="Разделы и фильтры">
+    <div class="side-head">
+      <span class="side-brand"><b>Zidden</b> мой китайский словарь</span>
+      <button type="button" class="icon-btn" data-nav-close aria-label="Закрыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
     <div class="side-block">
       <h2 class="side-h">Словарь</h2>
       <div class="views" id="views" role="tablist" aria-label="Порядок слов"></div>
@@ -66,6 +75,7 @@
   <main class="page" id="list" tabindex="-1" aria-live="polite"></main>
 </div>
 
+<div class="nav-backdrop" id="navBackdrop" hidden></div>
 <div class="sheet-backdrop" id="backdrop" hidden></div>
 <aside class="sheet" id="entry" role="dialog" aria-modal="true" aria-labelledby="entry-title" hidden></aside>
 

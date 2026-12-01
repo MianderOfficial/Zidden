@@ -1,4 +1,4 @@
-/* 字典 — логика словаря. Данные: data/*.js */
+/* Zidden (字典) — логика словаря. Данные: data/*.js */
 (function () {
   "use strict";
 
@@ -99,9 +99,9 @@
   // Проверка данных: подсказки в консоли браузера (F12), если слово добавлено с ошибкой
   WORDS.forEach(w => {
     const chars = [...w.h];
-    if (chars.length !== w.syl.length) console.warn(`[字典] ${w.h}: ${chars.length} иероглиф(а), а слогов в пиньине ${w.syl.length} — пиши пиньинь через пробел, по слогу на иероглиф.`);
-    chars.forEach(c => { if (!(window.CHARS || {})[c]) console.warn(`[字典] ${w.h}: иероглифа ${c} нет в data/chars.js — добавь его, чтобы работал разбор.`); });
-    if (!w.cats.length) console.warn(`[字典] ${w.h}: не указана категория (поле c).`);
+    if (chars.length !== w.syl.length) console.warn(`[Zidden] ${w.h}: ${chars.length} иероглиф(а), а слогов в пиньине ${w.syl.length} — пиши пиньинь через пробел, по слогу на иероглиф.`);
+    chars.forEach(c => { if (!(window.CHARS || {})[c]) console.warn(`[Zidden] ${w.h}: иероглифа ${c} нет в data/chars.js — добавь его, чтобы работал разбор.`); });
+    if (!w.cats.length) console.warn(`[Zidden] ${w.h}: не указана категория (поле c).`);
   });
 
 
@@ -770,7 +770,7 @@
     document.body.style.overflow = "hidden";
     sheet.scrollTop = 0;
     sheet.focus({ preventScroll: true });
-    document.title = `${h} — 字典`;
+    document.title = `${h} — Zidden`;
   }
   function charTiles(list) {
     return `<div class="mini-grid">${list.map(c => {
@@ -821,7 +821,7 @@
     document.body.style.overflow = "hidden";
     sheet.scrollTop = 0;
     sheet.focus({ preventScroll: true });
-    document.title = `Ключ ${r.r} — 字典`;
+    document.title = `Ключ ${r.r} — Zidden`;
     const box = sheet.querySelector("[data-autostrokes]");
     if (box && box.dataset.autostrokes) showStrokes(box.dataset.autostrokes, null, box, { caption: f => {
       const s = f === r.r ? r.s : r.vs[r.v.indexOf(f)];
@@ -839,13 +839,13 @@
     document.body.style.overflow = "hidden";
     sheet.scrollTop = 0;
     sheet.focus({ preventScroll: true });
-    document.title = `${r.title.replace(/\*\*/g, "")} — 字典`;
+    document.title = `${r.title.replace(/\*\*/g, "")} — Zidden`;
   }
   function closeEntry() {
     if (sheet.hidden) return;
     sheet.hidden = true; backdrop.hidden = true; sheet.innerHTML = "";
     document.body.style.overflow = "";
-    document.title = "字典 — мой китайский словарь";
+    document.title = "Zidden 字典 — мой китайский словарь";
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
   }
 
@@ -1020,6 +1020,74 @@
     }).catch(() => { box.innerHTML = `<span class="muted small">Не удалось загрузить анимацию.</span>`; });
   }
   // Прописи: пишешь сам, Hanzi Writer проверяет каждую черту
+  // ---------- проверка черт в прописях ----------
+  // Встроенная проверка Hanzi Writer требует, чтобы начало и конец черты почти совпали с образцом,
+  // поэтому короткая, но верная черта не засчитывается. Мягкая проверка смотрит на суть: черта лежит
+  // близко к образцу, идёт в ту же сторону и покрывает заметную его часть. Если черта больше похожа
+  // на другую, ещё не написанную, — это ошибка порядка, и она не засчитывается.
+  const WCHECK = {
+    soft: { t: "мягкая", leniency: 1.3, own: true },
+    normal: { t: "обычная", leniency: 1, own: false },
+    strict: { t: "строгая", leniency: 0.7, own: false }
+  };
+  const writeCheckId = () => WCHECK[store.get("writeCheck", "soft")] ? store.get("writeCheck", "soft") : "soft";
+  /*STROKEFIT*/
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  function resample(ps, n) {
+    const cum = [0];
+    for (let i = 1; i < ps.length; i++) cum.push(cum[i - 1] + dist(ps[i], ps[i - 1]));
+    const L = cum[cum.length - 1], out = [];
+    if (!L) return ps.slice(0, 1);
+    for (let k = 0, j = 1; k < n; k++) {
+      const d = L * k / (n - 1);
+      while (j < ps.length - 1 && cum[j] < d) j++;
+      const seg = cum[j] - cum[j - 1] || 1, t = Math.min(1, Math.max(0, (d - cum[j - 1]) / seg));
+      out.push({ x: ps[j - 1].x + (ps[j].x - ps[j - 1].x) * t, y: ps[j - 1].y + (ps[j].y - ps[j - 1].y) * t });
+    }
+    return out;
+  }
+  // насколько нарисованная черта похожа на черту-образец (её среднюю линию)
+  function strokeFit(user, median) {
+    const line = median.map(p => Array.isArray(p) ? { x: p[0], y: p[1] } : p);
+    const cum = [0];
+    for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + dist(line[i], line[i - 1]));
+    const total = cum[cum.length - 1] || 1;
+    const u = resample(user, 24);
+    const near = u.map(pt => {
+      let best = { d: Infinity, s: 0 };
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1], b = line[i], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+        const t = L2 ? Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / L2)) : 0;
+        const d = Math.hypot(pt.x - a.x - t * dx, pt.y - a.y - t * dy);
+        if (d < best.d) best = { d, s: (cum[i - 1] + t * Math.sqrt(L2)) / total };
+      }
+      return best;
+    });
+    let fwd = 0;
+    for (let i = 1; i < near.length; i++) if (near[i].s >= near[i - 1].s - 0.03) fwd++;
+    const ulen = u.reduce((a, p, i) => i ? a + dist(p, u[i - 1]) : 0, 0);
+    return {
+      mean: near.reduce((a, x) => a + x.d, 0) / near.length, max: Math.max(...near.map(x => x.d)),
+      cover: near[near.length - 1].s - near[0].s, fwd: fwd / Math.max(1, near.length - 1), ulen, total
+    };
+  }
+  function fitOk(f) {
+    const short = f.total < 220;                    // точки и короткие черты: положение важнее длины
+    return f.mean <= 85 && f.max <= 180 && f.fwd >= 0.75 &&
+      f.cover >= (short ? 0.2 : 0.3) && f.ulen >= Math.min(f.total * 0.3, 60) && f.ulen <= f.total * 2.2 + 150;
+  }
+  // засчитать черту num: похожа на неё и не больше похожа на одну из следующих
+  function strokeOk(points, medians, num) {
+    if (!points || points.length < 2 || !medians || !medians[num]) return false;
+    const f = strokeFit(points, medians[num]);
+    if (!fitOk(f)) return false;
+    for (let k = num + 1; k < medians.length; k++) {
+      const g = strokeFit(points, medians[k]);
+      if (fitOk(g) && g.mean < f.mean * 0.7) return false;
+    }
+    return true;
+  }
+  /*STROKEFIT-END*/
   function practice(h, box, opt) {
     opt = opt || {};
     box.innerHTML = `<span class="muted small">Загружаю…</span>`;
@@ -1032,22 +1100,41 @@
       const next = () => {
         if (k >= chars.length) { done({ mistakes, hints }); return; }
         const c = chars[k];
+        const ck = writeCheckId(), chk = WCHECK[ck];
         wrap.innerHTML = `<div class="practice-cell" data-pc></div><p class="practice-note muted small">${chars.length > 1 ? `Иероглиф ${k + 1} из ${chars.length}. ` : ""}` +
-          `${opt.outline === false ? "Пиши по памяти." : "Обводи по контуру."} После трёх ошибок подряд появится подсказка.</p>`;
+          `${opt.outline === false ? "Пиши по памяти." : "Обводи по контуру."} После трёх ошибок подряд появится подсказка.</p>` +
+          `<div class="seg seg-sm wcheck" role="group" aria-label="Проверка черт"><span class="muted small">Проверка:</span>` +
+          Object.keys(WCHECK).map(id => `<button type="button" class="seg-btn" data-wcheck="${id}" aria-pressed="${id === ck}">${WCHECK[id].t}</button>`).join("") + `</div>`;
         const cell = wrap.querySelector("[data-pc]");
         const size = Math.min(280, Math.max(200, box.clientWidth - 8 || 260));
         cell.style.width = cell.style.height = size + "px";
+        let data = null;
         const wr = window.HanziWriter.create(cell, c, {
           width: size, height: size, padding: 14, showCharacter: false, showOutline: opt.outline !== false,
           strokeColor: "#18213d", outlineColor: "#c9d2e6", drawingColor: "#2b47ad", highlightColor: "#bf3427",
-          drawingWidth: 26, showHintAfterMisses: 3, highlightOnComplete: true, charDataLoader: charData,
+          drawingWidth: 26, showHintAfterMisses: 3, highlightOnComplete: true, leniency: chk.leniency,
+          charDataLoader: (ch, ok, fail) => charData(ch, d => { data = d; ok(d); }, fail),
           onLoadCharDataError: () => { cell.textContent = "нет данных о чертах"; k++; setTimeout(next, 600); }
         });
+        cur = wr;
         wr.quiz({
-          onMistake: s => { mistakes++; if (s.mistakesOnStroke === 3) hints++; },
+          onMistake: s => {
+            // мягкая проверка: черта по сути верная — засчитываем её вместо ошибки
+            if (chk.own && data && strokeOk(s.drawnPath && s.drawnPath.points, data.medians, s.strokeNum)) { wr.skipQuizStroke(); return; }
+            mistakes++; if (s.mistakesOnStroke === 3) hints++;
+          },
           onComplete: () => { k++; setTimeout(next, 700); }
         });
       };
+      let cur = null;
+      // смена строгости: начать текущий иероглиф заново
+      wrap.addEventListener("click", e => {
+        const b = e.target.closest("[data-wcheck]");
+        if (!b) return;
+        store.set("writeCheck", b.dataset.wcheck);
+        if (cur) cur.cancelQuiz();
+        next();
+      });
       next();
     }));
   }
@@ -1065,6 +1152,44 @@
   }
   window.addEventListener("hashchange", route);
   window.addEventListener("popstate", route);
+  // ================= телефон: шапка с поиском и шторка с разделами =================
+  const topEl = $(".top"), side = $("#side"), menuBtn = $("#menuBtn"), navBackdrop = $("#navBackdrop");
+  const mobile = matchMedia("(max-width: 900px)");
+  const navOpen = () => document.documentElement.classList.contains("nav-open");
+  function openNav() {
+    if (!mobile.matches) return;
+    document.documentElement.classList.add("nav-open");
+    navBackdrop.hidden = false; menuBtn.setAttribute("aria-expanded", "true");
+    const cur = side.querySelector('[aria-selected="true"]') || side.querySelector("button");
+    if (cur) setTimeout(() => cur.focus({ preventScroll: true }), 30);
+  }
+  function closeNav(back) {
+    if (!navOpen()) return;
+    document.documentElement.classList.remove("nav-open");
+    navBackdrop.hidden = true; menuBtn.setAttribute("aria-expanded", "false");
+    if (back) menuBtn.focus({ preventScroll: true });
+  }
+  menuBtn.addEventListener("click", () => navOpen() ? closeNav(true) : openNav());
+  navBackdrop.addEventListener("click", () => closeNav(true));
+  side.addEventListener("click", e => { if (e.target.closest("[data-nav-close]")) closeNav(true); });
+  mobile.addEventListener("change", () => closeNav(false));
+  // смахнуть шторку вправо — закрыть
+  let swipe = null;
+  side.addEventListener("touchstart", e => { swipe = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+  side.addEventListener("touchend", e => {
+    if (!swipe) return;
+    const dx = e.changedTouches[0].clientX - swipe.x, dy = Math.abs(e.changedTouches[0].clientY - swipe.y);
+    swipe = null;
+    if (dx > 70 && dx > dy * 1.5) closeNav(true);
+  }, { passive: true });
+  // поиск на телефоне раскрывается на месте названия
+  $("#searchBtn").addEventListener("click", () => { topEl.classList.add("search-open"); $("#q").focus(); });
+  $("#searchClose").addEventListener("click", () => {
+    $("#q").value = ""; state.q = ""; render();
+    topEl.classList.remove("search-open"); $("#searchBtn").focus();
+  });
+  $("#q").addEventListener("blur", () => { if (!$("#q").value) setTimeout(() => { if (document.activeElement !== $("#q") && !$("#q").value) topEl.classList.remove("search-open"); }, 150); });
+
   // Закрыть карточку, убрав #w=… из адреса. Через location.hash = "" нельзя:
   // браузер тогда прокручивает страницу в самый верх.
   function clearHash() {
@@ -1075,6 +1200,7 @@
     const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-practice],[data-goto-cat],[data-goto-rule],[data-jump],[data-rad-mode]");
     if (!t) return;
     if (t.dataset.view) {
+      closeNav(false);
       if (t.hasAttribute("data-close")) clearHash();
       state.view = t.dataset.view; state.q = ""; $("#q").value = "";
       store.set("view", state.view); render(); listEl.focus({ preventScroll: true }); window.scrollTo(0, 0);
@@ -1109,9 +1235,11 @@
   });
   backdrop.addEventListener("click", clearHash);
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && !sheet.hidden) clearHash();
+    if (e.key === "Escape" && navOpen()) closeNav(true);
+    else if (e.key === "Escape" && !sheet.hidden) clearHash();
+    else if (e.key === "Escape" && document.activeElement === $("#q") && !$("#q").value) { topEl.classList.remove("search-open"); $("#searchBtn").focus(); }
     else if (e.key === "/" && document.activeElement !== $("#q") && !/input|select|textarea/i.test(document.activeElement.tagName)) {
-      e.preventDefault(); $("#q").focus();
+      e.preventDefault(); topEl.classList.add("search-open"); $("#q").focus();
     }
   });
   let timer = null;
@@ -1135,7 +1263,8 @@
     pyOf, sylInfo, markTone, joinPy, sandhi, esc, href, store, plural, nWords, isHan, fmtDate, swatch,
     say, stopSound, hasAudio: (h, p) => !!planSay(h, p), ttsSay,
     loadWriter, charData, practice, render: () => render(),
-    sheetOpen: () => !sheet.hidden, ICON_SOUND
+    sheetOpen: () => !sheet.hidden, ICON_SOUND,
+    topOffset: () => mobile.matches ? topEl.offsetHeight : 0
   };
   if (window.ZTRAIN) window.ZTRAIN.init(window.ZIDIAN);
 

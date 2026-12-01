@@ -1,4 +1,4 @@
-/* 字典 — тренажёр: карточки с интервальными повторениями, тесты, прописи, пробный тест HSK 1.
+/* Zidden (字典) — тренажёр: карточки с интервальными повторениями, тесты, прописи, пробный тест HSK 1.
    Прогресс хранится в браузере (localStorage, ключ zidian.srs); его можно сохранить в файл и перенести. */
 (function () {
   "use strict";
@@ -221,7 +221,7 @@
   // начало и конец занятия: верх тренажёра должен быть на экране
   function toTop() {
     if (!root) return;
-    const y = root.getBoundingClientRect().top;
+    const off = Z.topOffset ? Z.topOffset() : 0, y = root.getBoundingClientRect().top - off;
     if (y < 0) window.scrollTo({ top: window.scrollY + y - 12 });
   }
 
@@ -998,7 +998,7 @@
     const blob = new Blob([JSON.stringify(db, null, 1)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `zidian-progress-${dayKey()}.json`;
+    a.download = `zidden-progress-${dayKey()}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
@@ -1011,7 +1011,7 @@
         const n = Object.keys(x.cards).length;
         if (!confirm(`В файле прогресс по ${n} ${Z.plural(n, "карточке", "карточкам", "карточкам")}. Заменить им текущий прогресс в этом браузере?`)) return;
         db = Object.assign(fresh(), x); save(); redraw(); Z.render();
-      } catch (err) { alert("Это не файл прогресса 字典: не удалось его прочитать."); }
+      } catch (err) { alert("Это не файл прогресса Zidden: не удалось его прочитать."); }
     };
     r.readAsText(file);
   }

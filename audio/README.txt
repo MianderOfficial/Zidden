@@ -5,10 +5,16 @@ s/ — слоги с тоном для отдельных иероглифов (
 
 Откуда:
   • Записи носителей — https://github.com/hugolpz/audio-cmn
-    слова читает Yue Tan (http://packs.shtooka.net/cmn-caen-tan/readme.txt), слоги — Chen Wang.
+    слова и отдельные иероглифы читает Yue Tan (http://packs.shtooka.net/cmn-caen-tan/readme.txt),
+    часть слогов — Chen Wang.
     Лицензия: Creative Commons Attribution-ShareAlike (CC BY-SA), подробности: https://github.com/hugolpz/audio-cmn#license
     Изменения: обрезана тишина в начале и в конце, выровнена громкость, перекодировано в MP3.
-    Обработанные файлы распространяются на тех же условиях (CC BY-SA).
-  • Слова и слоги из списка data/audio.js → tts, а также слоги, у которых запись обрезана, синтезированы
-    моделью matcha-icefall-zh-baker (sherpa-onnx, https://github.com/k2-fsa/sherpa-onnx).
+    Слова из списка data/audio.js → st собраны из записей Yue Tan: её записей других слов,
+    отдельных иероглифов и слогов, вырезанных из двусложных слов, с короткой паузой между частями.
+    Обработанные и собранные файлы распространяются на тех же условиях (CC BY-SA).
+  • Слова из списка data/audio.js → tts и слоги из списка stts синтезированы моделью
+    matcha-icefall-zh-baker (sherpa-onnx, https://github.com/k2-fsa/sherpa-onnx).
     Тоны заданы по пиньиню словаря. Модель обучена на корпусе DataBaker (только некоммерческое использование).
+
+Проверка: каждый файл прослушан распознавателем речи SenseVoice (sherpa-onnx) — слоги в записи
+должны совпасть с пиньинем словаря. Записи, где распознаётся другое слово, на сайт не попадают.

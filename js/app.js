@@ -154,6 +154,14 @@
   const containing = new Map(); // иероглиф -> слова, где он встречается
   WORDS.forEach(w => { new Set([...w.h]).forEach(c => { if (!containing.has(c)) containing.set(c, []); containing.get(c).push(w); }); });
 
+  // ================= ключи =================
+  const RADS = window.RADICALS || [];
+  const radByN = new Map(RADS.map(r => [r.n, r]));
+  const CHAR_RAD = window.CHAR_RAD || {}, CHAR_PARTS = window.CHAR_PARTS || {};
+  const STROKE_SET = new Set([...(window.STROKES || "")]);
+  const formRad = new Map();   // любая форма ключа (氵, 水, 亻…) → ключ
+  RADS.forEach(r => [r.r, ...r.v].forEach(f => { if (!formRad.has(f)) formRad.set(f, r); }));
+
   // ================= утилиты =================
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -216,8 +224,10 @@
     { id: "date", title: "По дате добавления" },
     { id: "hsk", title: "По уровню HSK" },
     { id: "chars", title: "Иероглифы" },
+    { id: "train", title: "Тренажёр", learn: true },
     { id: "rules", title: "Правила", ref: true },
-    { id: "diff", title: "Не путать", ref: true }
+    { id: "diff", title: "Не путать", ref: true },
+    { id: "radicals", title: "Ключи", ref: true }
   ];
   const state = {
     view: store.get("view", "cat"),
@@ -419,6 +429,33 @@
       (list.length ? `<div class="char-grid">${tiles}</div>` : rows([]));
   }
 
+  function radTile(r) {
+    const n = r.ch.length;
+    return `<a class="rtile${n ? "" : " unused"}" href="#k=${r.n}" title="Ключ № ${r.n}">` +
+      `<span class="rt-glyph"><span class="hz">${esc(r.r)}</span>${r.v.length ? `<span class="rt-v hz">${esc(r.v.join(" "))}</span>` : ""}</span>` +
+      `<span class="rt-text"><span class="m">${esc(r.m.split(/[;(]/)[0].trim())}</span>` +
+      (r.nm ? `<span class="rt-nm"><span class="hz">${esc(r.nm)}</span> <span class="py">${esc(r.np)}</span></span>` : `<span class="rt-nm"><span class="py">${esc(r.p)}</span></span>`) +
+      `<span class="k">${n ? `${n} ${plural(n, "иероглиф", "иероглифа", "иероглифов")}` : "нет в словаре"}</span></span></a>`;
+  }
+  function viewRadicals() {
+    const mode = store.get("radMode", "used");
+    const list = RADS.filter(r => mode === "all" || (mode === "top" ? r.top : r.ch.length));
+    const used = RADS.filter(r => r.ch.length).length, top = RADS.filter(r => r.top).length;
+    const modes = [["used", `В моих иероглифах · ${used}`], ["top", `Главные · ${top}`], ["all", `Все · ${RADS.length}`]];
+    let html = `<h1 class="page-title">Ключи</h1><p class="page-lead">Ключ (部首 bùshǒu) — часть иероглифа, по которой его ищут в словаре. Он часто подсказывает смысл: ` +
+      `<a class="lk" href="#k=85">氵</a> — вода (<a class="lk" href="${href("洗")}">洗</a>, <a class="lk" href="${href("汤")}">汤</a>), <a class="lk" href="#k=149">讠</a> — речь (<a class="lk" href="${href("说")}">说</a>, <a class="lk" href="${href("话")}">话</a>). ` +
+      `Здесь все 214 классических ключей, сгруппированные по числу черт; в карточке ключа — его название, порядок черт и иероглифы словаря с ним.</p>` +
+      `<div class="seg" role="radiogroup" aria-label="Какие ключи показать">${modes.map(([id, t]) =>
+        `<button type="button" class="seg-btn" role="radio" aria-checked="${mode === id}" data-rad-mode="${id}">${t}</button>`).join("")}</div>`;
+    const byS = new Map();
+    list.forEach(r => { const s = r.s || 0; if (!byS.has(s)) byS.set(s, []); byS.get(s).push(r); });
+    [...byS.keys()].sort((a, b) => a - b).forEach(s => {
+      html += `<section class="sec"><h2 class="sec-h">${s ? `${s} ${plural(s, "черта", "черты", "черт")}` : "Без данных"} <span class="n small muted">${byS.get(s).length}</span></h2>` +
+        `<div class="rad-grid">${byS.get(s).map(radTile).join("")}</div></section>`;
+    });
+    return html;
+  }
+
   // ================= правила: разметка =================
   function inline(text, cur) {
     return String(text).split("**").map((p, k) => k % 2 ? `<b>${linkify(p, cur)}</b>` : linkify(p, cur)).join("");
@@ -572,9 +609,11 @@
         html += found.length ? rows(found, { q }) : "";
       }
     } else {
-      html = ({ pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules }[state.view] || viewCat)();
+      const train = () => window.ZTRAIN ? window.ZTRAIN.view() : `<p class="empty">Тренажёр не загрузился: проверь, что рядом лежит файл js/trainer.js.</p>`;
+      html = ({ pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, train }[state.view] || viewCat)();
     }
     listEl.innerHTML = html;
+    if (!found && state.view === "train" && window.ZTRAIN) window.ZTRAIN.mount(listEl);
   }
   function renderViews() {
     const vis = visible();
@@ -584,12 +623,15 @@
       color: vis.filter(w => w.cats.includes("color")).length,
       diff: GROUPS.filter(g => g.kind === "diff").length,
       rules: visibleRules().length,
-      chars: Object.keys(CH).filter(c => (containing.get(c) || []).some(passFilter)).length
+      chars: Object.keys(CH).filter(c => (containing.get(c) || []).some(passFilter)).length,
+      radicals: RADS.length,
+      train: window.ZTRAIN ? window.ZTRAIN.dueCount() : ""
     };
     const btn = v => `<button type="button" class="view-btn" role="tab" data-view="${v.id}" aria-selected="${!state.q && state.view === v.id}">` +
       `<span>${v.title}</span><span class="cnt">${counts[v.id]}</span></button>`;
-    $("#views").innerHTML = VIEWS.filter(v => !v.ref).map(btn).join("");
+    $("#views").innerHTML = VIEWS.filter(v => !v.ref && !v.learn).map(btn).join("");
     $("#views2").innerHTML = VIEWS.filter(v => v.ref).map(btn).join("");
+    $("#views3").innerHTML = VIEWS.filter(v => v.learn).map(btn).join("");
     const my = WORDS.filter(w => w.my).length;
     $("#stats").textContent = `В словаре ${nWords(WORDS.length)}, из них ${my} из тетради; ${Object.keys(CH).length} иероглифов; ${RULES.length} ${plural(RULES.length, "правило", "правила", "правил")}.`;
   }
@@ -634,7 +676,7 @@
         const other = (CH[c] || []).filter(r => r !== rd).map(r => `${r[0]} — ${r[1]}`).join("; ");
         return `<div class="bk-cell"><a class="bk" href="${href(c)}"><span class="hz">${esc(c)}</span>` +
           `<span><span class="py">${esc(rd ? rd[0] : "")}</span> — <span class="m">${esc(rd ? rd[1] : "нет в словаре иероглифов")}</span></span>` +
-          `<span class="more">${other ? "другое чтение: " + esc(other) + ". " : ""}${n > 1 ? "Ещё " + nWords(n - 1) + " с этим иероглифом" : ""}</span></a>` +
+          `<span class="more">${radByN.get(CHAR_RAD[c]) ? `ключ ${esc(radByN.get(CHAR_RAD[c]).r)}. ` : ""}${other ? "другое чтение: " + esc(other) + ". " : ""}${n > 1 ? "Ещё " + nWords(n - 1) + " с этим иероглифом" : ""}</span></a>` +
           (rd ? sayBtn(c, rd[0], `${c} ${rd[0]}`) : "") + `</div>`;
       }).join("") + `</div></section>`;
   }
@@ -707,19 +749,21 @@
     const groups = [...new Set(entries.flatMap(w => groupsOf.get(w) || []))];
     let html = `<div class="sheet-bar"><button type="button" class="btn" data-close aria-label="Закрыть карточку">✕ Закрыть</button>` +
       `<span><button type="button" class="btn" data-say="${esc(h)}" data-py="${esc(entries[0] ? entries[0].p : (CH[h] || [[""]])[0][0])}"` +
-      ` title="${ATTS.has(h) ? "Синтез речи: тоны взяты из словаря" : "Запись носителя языка"}">${ICON_SOUND}Послушать</button></span></div>`;
+      ` title="${ATTS.has(h) ? "Синтез речи: тоны взяты из словаря" : AST.has(h) ? "Собрано из записей носителя языка (слоги и части слова)" : "Запись носителя языка"}">${ICON_SOUND}Послушать</button></span></div>`;
     html += `<div class="e-head"><h1 class="e-hz" id="entry-title">${hzLinks}</h1></div>`;
     if (entries.length) html += entries.map(senseHTML).join("");
     else html += `<p class="e-ru muted">Отдельного слова ${esc(h)} в словаре нет — это иероглиф, который встречается в словах ниже.</p>`;
     html += breakdownHTML(h, entries);
-    if (isChar) html += readingsHTML(h);
+    if (isChar) html += readingsHTML(h) + charRadHTML(h);
     const rs = rulesOfH.get(h) || [];
     if (rs.length) html += `<section class="e-sec"><h2 class="e-sec-h">Правила</h2>${ruleLinksHTML(rs)}</section>`;
     html += groups.map(g => `<div class="e-sec">${groupBox(g, entries.find(w => g.members.includes(w)))}</div>`).join("");
     html += combosHTML(h);
     html += siblingsHTML(h);
     html += moreExamplesHTML(h, entries);
-    html += `<section class="e-sec"><h2 class="e-sec-h">Порядок черт</h2><button type="button" class="btn" data-strokes="${esc(h)}">Показать, как писать</button><div class="strokes" id="strokes"></div></section>`;
+    html += `<section class="e-sec"><h2 class="e-sec-h">Порядок черт</h2><div class="btn-row"><button type="button" class="btn" data-strokes="${esc(h)}">Показать, как писать</button>` +
+      `<button type="button" class="btn" data-practice="${esc(h)}">Написать самому</button></div><div class="strokes" id="strokes"></div></section>`;
+    if (window.ZTRAIN) html += window.ZTRAIN.entryHTML(h, entries);
     sheet.innerHTML = html;
     if (sheet.hidden) lastFocus = document.activeElement;
     sheet.hidden = false; backdrop.hidden = false;
@@ -727,6 +771,62 @@
     sheet.scrollTop = 0;
     sheet.focus({ preventScroll: true });
     document.title = `${h} — 字典`;
+  }
+  function charTiles(list) {
+    return `<div class="mini-grid">${list.map(c => {
+      const rd = (CH[c] || [])[0];
+      return `<a class="mtile" href="${href(c)}"><span class="hz">${esc(c)}</span><span class="py">${esc(rd ? rd[0] : "")}</span><span class="m">${esc(rd ? rd[1].split(/[;,(]/)[0] : "")}</span></a>`;
+    }).join("")}</div>`;
+  }
+  function radLink(r, form) {
+    return `<a class="rad-chip" href="#k=${r.n}" title="Ключ № ${r.n}: ${esc(r.m)}"><span class="hz">${esc(form || r.r)}</span>` +
+      `<span>${r.nm ? `<span class="hz">${esc(r.nm)}</span> ` : ""}<span class="m">${esc(r.m.split(/[;(]/)[0].trim())}</span></span></a>`;
+  }
+  function partLink(p) {
+    if (CH[p]) return `<a class="pc" href="${href(p)}">${esc(p)}</a>`;
+    const r = formRad.get(p);
+    if (r) return `<a class="pc" href="#k=${r.n}" title="Ключ: ${esc(r.m)}">${esc(p)}</a>`;
+    return `<span class="pc">${esc(p)}</span>`;
+  }
+  function charRadHTML(c) {
+    const r = radByN.get(CHAR_RAD[c]);
+    const parts = (CHAR_PARTS[c] || []).filter(p => p !== "？");
+    if (!r && !parts.length) return "";
+    const form = r && [r.r, ...r.v].find(f => (CHAR_PARTS[c] || []).includes(f));
+    return `<section class="e-sec"><h2 class="e-sec-h">Ключ и состав</h2><div class="rad-line">` +
+      (r ? `<span class="muted small">Ключ</span>${radLink(r, form)}` : "") +
+      (parts.length > 1 ? `<span class="muted small">Состав</span><span class="combo parts-of">${parts.map(partLink).join(`<span class="op">+</span>`)}</span>` : "") +
+      `</div></section>`;
+  }
+  function openRadical(n) {
+    const r = radByN.get(+n);
+    if (!r) { closeEntry(); return; }
+    const forms = [r.r, ...r.v];
+    const syl = sylInfo(r.p), canSay = AS.has(syl.base + syl.tone);
+    let html = `<div class="sheet-bar"><button type="button" class="btn" data-close aria-label="Закрыть ключ">✕ Закрыть</button>` +
+      `<button type="button" class="btn" data-view="radicals" data-close>Все ключи</button></div>` +
+      `<p class="e-kicker">Ключ № ${r.n} из 214</p>` +
+      `<div class="e-head"><h1 class="e-hz" id="entry-title">${esc(r.r)}</h1>${r.v.length ? `<span class="rad-alt hz" title="Другие формы">${esc(r.v.join(" "))}</span>` : ""}</div>` +
+      `<div class="e-sense"><div><span class="e-py">${esc(r.p)}</span>${canSay ? sayBtn(r.r, r.p, `${r.r} ${r.p}`) : ""}</div>` +
+      `<p class="e-ru">${esc(r.m)}</p>` +
+      (r.nm ? `<p class="rad-name">Как называют: <span class="hz">${esc(r.nm)}</span> <span class="py">${esc(r.np)}</span> — «${esc(r.nr)}»</p>` : "") +
+      `<div class="e-tags"><span class="tag">${r.s} ${plural(r.s, "черта", "черты", "черт")}</span>${r.top ? `<span class="tag my">стоит выучить первым</span>` : ""}</div></div>`;
+    html += `<section class="e-sec"><h2 class="e-sec-h">Как писать</h2><p class="muted small" style="margin:0 0 8px">Нажми на клетку, чтобы повторить анимацию.</p><div class="strokes" data-autostrokes="${esc(forms.filter(f => STROKE_SET.has(f)).join(""))}"></div></section>`;
+    if (r.ch.length) html += `<section class="e-sec"><h2 class="e-sec-h">Иероглифы с этим ключом <span class="n">${r.ch.length}</span></h2>${charTiles(r.ch)}</section>`;
+    if (r.part.length) html += `<section class="e-sec"><h2 class="e-sec-h">Входит как часть <span class="n">${r.part.length}</span></h2><p class="muted small" style="margin:0 0 8px">Ключ у этих иероглифов другой, но ${esc(r.r)} в них есть.</p>${charTiles(r.part)}</section>`;
+    if (!r.ch.length && !r.part.length) html += `<p class="muted" style="margin-top:20px">В иероглифах словаря этот ключ пока не встречается.</p>`;
+    sheet.innerHTML = html;
+    if (sheet.hidden) lastFocus = document.activeElement;
+    sheet.hidden = false; backdrop.hidden = false;
+    document.body.style.overflow = "hidden";
+    sheet.scrollTop = 0;
+    sheet.focus({ preventScroll: true });
+    document.title = `Ключ ${r.r} — 字典`;
+    const box = sheet.querySelector("[data-autostrokes]");
+    if (box && box.dataset.autostrokes) showStrokes(box.dataset.autostrokes, null, box, { caption: f => {
+      const s = f === r.r ? r.s : r.vs[r.v.indexOf(f)];
+      return s ? `${s} ${plural(s, "черта", "черты", "черт")}` : "";
+    } });
   }
   function openRule(id) {
     const r = ruleById.get(id);
@@ -750,11 +850,11 @@
   }
 
   // ================= звук и порядок черт =================
-  // Каждое слово записано целиком (носитель или синтез с тонами из словаря), отдельные
-  // иероглифы — записи слогов. Если записи нет — слово собирается из слогов, а если нет
+  // Каждое слово озвучено целиком: запись носителя, собранное из её же записей слов и слогов
+  // или синтез с тонами из словаря; отдельные иероглифы — записи слогов. Если записи нет — слово собирается из слогов, а если нет
   // и их — читает голос браузера.
   const AUD = window.AUDIO || { s: [], w: [] };
-  const AS = new Set(AUD.s), AW = new Set(AUD.w), ATTS = new Set(AUD.tts || []);
+  const AS = new Set(AUD.s), AW = new Set(AUD.w), ATTS = new Set(AUD.tts || []), AST = new Set(AUD.st || []);
   const wid = h => [...h].map(c => c.codePointAt(0).toString(16)).join("-");
   function sylClip(base, tone, prev, last) {
     if (base === "r") return AS.has("r5") ? { src: "audio/s/r5.mp3", gain: 0.7 } : null;
@@ -875,37 +975,81 @@
       .catch(fallback)
       .then(() => mark(false));
   }
+  // Порядок черт: библиотека Hanzi Writer и контуры черт лежат в самом сайте (js/vendor, strokes/);
+  // для иероглифов, которых там нет, данные берутся из интернета.
   let writerLoading = null;
   function loadWriter() {
     if (window.HanziWriter) return Promise.resolve();
     if (writerLoading) return writerLoading;
     writerLoading = new Promise((ok, fail) => {
       const s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/hanzi-writer@3/dist/hanzi-writer.min.js";
+      s.src = "js/vendor/hanzi-writer.min.js";
       s.onload = ok; s.onerror = () => { writerLoading = null; fail(); };
       document.head.appendChild(s);
     });
     return writerLoading;
   }
-  function showStrokes(h, btn) {
-    const box = $("#strokes");
+  function charData(c, ok, fail) {
+    const get = u => fetch(u).then(r => { if (!r.ok) throw new Error(u); return r.json(); });
+    const cdn = () => get(`https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${encodeURIComponent(c)}.json`);
+    (STROKE_SET.has(c) && location.protocol !== "file:" ? get(`strokes/${wid(c)}.json`).catch(cdn) : cdn()).then(ok, fail);
+  }
+  function showStrokes(h, btn, box, opt) {
+    box = box || $("#strokes"); opt = opt || {};
     box.innerHTML = `<span class="muted small">Загружаю…</span>`;
     loadWriter().then(() => {
       box.innerHTML = "";
       [...h].forEach(c => {
+        const fig = document.createElement("figure");
+        fig.className = "stroke-fig";
         const cell = document.createElement("div");
         cell.className = "stroke-cell"; cell.title = "Нажми, чтобы повторить";
-        box.appendChild(cell);
+        fig.appendChild(cell);
+        const cap = opt.caption && opt.caption(c);
+        if (cap) { const fc = document.createElement("figcaption"); fc.textContent = cap; fig.appendChild(fc); }
+        box.appendChild(fig);
         const wr = window.HanziWriter.create(cell, c, {
           width: 132, height: 132, padding: 8, strokeColor: "#18213d", radicalColor: "#bf3427",
-          strokeAnimationSpeed: 1.1, delayBetweenStrokes: 180, showOutline: true,
+          strokeAnimationSpeed: 1.1, delayBetweenStrokes: 180, showOutline: true, charDataLoader: charData,
           onLoadCharDataError: () => { cell.textContent = "нет данных"; }
         });
         wr.animateCharacter();
         cell.addEventListener("click", () => wr.animateCharacter());
       });
       if (btn) btn.textContent = "Повторить анимацию";
-    }).catch(() => { box.innerHTML = `<span class="muted small">Не удалось загрузить анимацию: нужен интернет.</span>`; });
+    }).catch(() => { box.innerHTML = `<span class="muted small">Не удалось загрузить анимацию.</span>`; });
+  }
+  // Прописи: пишешь сам, Hanzi Writer проверяет каждую черту
+  function practice(h, box, opt) {
+    opt = opt || {};
+    box.innerHTML = `<span class="muted small">Загружаю…</span>`;
+    return loadWriter().then(() => new Promise(done => {
+      box.innerHTML = "";
+      const chars = [...h].filter(isHan);
+      let k = 0, mistakes = 0, hints = 0;
+      const wrap = document.createElement("div"); wrap.className = "practice";
+      box.appendChild(wrap);
+      const next = () => {
+        if (k >= chars.length) { done({ mistakes, hints }); return; }
+        const c = chars[k];
+        wrap.innerHTML = `<div class="practice-cell" data-pc></div><p class="practice-note muted small">${chars.length > 1 ? `Иероглиф ${k + 1} из ${chars.length}. ` : ""}` +
+          `${opt.outline === false ? "Пиши по памяти." : "Обводи по контуру."} После трёх ошибок подряд появится подсказка.</p>`;
+        const cell = wrap.querySelector("[data-pc]");
+        const size = Math.min(280, Math.max(200, box.clientWidth - 8 || 260));
+        cell.style.width = cell.style.height = size + "px";
+        const wr = window.HanziWriter.create(cell, c, {
+          width: size, height: size, padding: 14, showCharacter: false, showOutline: opt.outline !== false,
+          strokeColor: "#18213d", outlineColor: "#c9d2e6", drawingColor: "#2b47ad", highlightColor: "#bf3427",
+          drawingWidth: 26, showHintAfterMisses: 3, highlightOnComplete: true, charDataLoader: charData,
+          onLoadCharDataError: () => { cell.textContent = "нет данных о чертах"; k++; setTimeout(next, 600); }
+        });
+        wr.quiz({
+          onMistake: s => { mistakes++; if (s.mistakesOnStroke === 3) hints++; },
+          onComplete: () => { k++; setTimeout(next, 700); }
+        });
+      };
+      next();
+    }));
   }
 
   // ================= события =================
@@ -913,9 +1057,10 @@
   function route() {
     if (location.hash === routed) return;
     routed = location.hash;
-    const m = /^#w=(.+)$/.exec(location.hash), r = /^#r=(.+)$/.exec(location.hash);
+    const m = /^#w=(.+)$/.exec(location.hash), r = /^#r=(.+)$/.exec(location.hash), k = /^#k=(\d+)$/.exec(location.hash);
     if (m) openEntry(decodeURIComponent(m[1]));
     else if (r) openRule(decodeURIComponent(r[1]));
+    else if (k) openRadical(k[1]);
     else closeEntry();
   }
   window.addEventListener("hashchange", route);
@@ -927,11 +1072,19 @@
     route();
   }
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-goto-cat],[data-goto-rule],[data-jump]");
+    const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-practice],[data-goto-cat],[data-goto-rule],[data-jump],[data-rad-mode]");
     if (!t) return;
     if (t.dataset.view) {
+      if (t.hasAttribute("data-close")) clearHash();
       state.view = t.dataset.view; state.q = ""; $("#q").value = "";
       store.set("view", state.view); render(); listEl.focus({ preventScroll: true }); window.scrollTo(0, 0);
+    } else if (t.dataset.radMode) {
+      store.set("radMode", t.dataset.radMode); render();
+    } else if (t.dataset.practice) {
+      const box = $("#strokes");
+      if (box) practice(t.dataset.practice, box, { outline: true }).then(r => {
+        box.insertAdjacentHTML("beforeend", `<p class="practice-done">Готово! Ошибок: ${r.mistakes}${r.hints ? `, подсказок: ${r.hints}` : ""}.</p>`);
+      });
     } else if (t.hasAttribute("data-close")) {
       clearHash();
     } else if (t.dataset.say) say(t.dataset.say, t.dataset.py, t);
@@ -975,6 +1128,16 @@
   showParts.addEventListener("change", () => { state.showParts = showParts.checked; store.set("showParts", state.showParts); render(); });
   hsk.addEventListener("change", () => { state.hsk = hsk.value; store.set("hsk", state.hsk); render(); });
   if ("speechSynthesis" in window) speechSynthesis.getVoices();
+
+  // ================= для тренажёра (js/trainer.js) =================
+  window.ZIDIAN = {
+    WORDS, CH, CATS, subInfo, RADS, radByN, CHAR_RAD, byH, maxLen,
+    pyOf, sylInfo, markTone, joinPy, sandhi, esc, href, store, plural, nWords, isHan, fmtDate, swatch,
+    say, stopSound, hasAudio: (h, p) => !!planSay(h, p), ttsSay,
+    loadWriter, charData, practice, render: () => render(),
+    sheetOpen: () => !sheet.hidden, ICON_SOUND
+  };
+  if (window.ZTRAIN) window.ZTRAIN.init(window.ZIDIAN);
 
   render();
   route();

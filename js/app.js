@@ -272,7 +272,10 @@
     const ru = opt.q ? highlight(w.r, opt.q) : esc(w.r);
     const ex = opt.ex && w.ex && w.ex[0]
       ? `<div class="row-ex"><span class="hz">${esc(w.ex[0][0])}</span> — ${esc(w.ex[0][1])}</div>` : "";
-    return `<a class="row" href="${href(w.h)}" data-i="${w.i}">` +
+    // --p: сколько строк под основной (разбор по иероглифам, пример) — по нему CSS прикидывает высоту строки,
+    // пока браузер её ещё не нарисовал (content-visibility)
+    const p = ([...w.h].length >= 2 && state.showParts ? [...w.h].length : 0) + (ex ? 1 : 0);
+    return `<a class="row" href="${href(w.h)}" data-i="${w.i}"${p ? ` style="--p:${p}"` : ""}>` +
       `<span class="row-main"><span class="hz">${esc(w.h)}</span> <span class="py">[${esc(pyOf(w))}]</span>` +
       `<span class="ru">${ru}</span>${tagsHTML(w, opt)}</span>` + ex + partsHTML(w) + `</a>`;
   }
@@ -337,10 +340,10 @@
     groups.forEach(g => {
       const ms = g.members.filter(passFilter);
       if (!ms.length) return;
-      html += `<section class="box ${g.kind}" id="g-${esc(g.id)}">` +
+      html += `<section class="box ${g.kind}" id="g-${esc(g.id)}"><div class="box-head">` +
         `<p class="box-kind">${g.kind === "diff" ? "Не путать" : "Набор"}</p><h3 class="box-title">${esc(g.title)}</h3>` +
         (g.text ? `<div class="box-text">${richText(g.text)}</div>` : "") + (g.ex ? exList(g.ex) : "") +
-        `<div class="box-members">${rows(ms, opt)}</div></section>`;
+        `</div><div class="box-members">${rows(ms, opt)}</div></section>`;
       ms.forEach(w => { if (w.cats.includes(sub.id)) used.add(w); });
     });
     const rest = words.filter(w => !used.has(w));
@@ -593,7 +596,27 @@
 
   // ================= отрисовка =================
   const listEl = $("#list");
-  function render() {
+  // Длинную страницу показываем в два шага: сначала верх (быстро, сразу виден), следующим заходом — целиком.
+  // previewCut обрезает готовый HTML после закрывающего тега примерно на limit-м символе и закрывает открытые теги.
+  const VOID = new Set(["br", "img", "input", "hr", "wbr", "source", "meta", "link", "col", "area", "embed", "track"]);
+  function previewCut(html, limit) {
+    if (html.length < limit * 2) return null;
+    const re = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*?(\/?)>/g, stack = [];
+    let m;
+    while ((m = re.exec(html))) {
+      const t = m[2].toLowerCase();
+      if (m[1]) {
+        if (stack.pop() !== t) return null;
+        if (re.lastIndex >= limit && /^(a|div|section|article)$/.test(t)) {
+          return html.slice(0, re.lastIndex) + stack.reverse().map(x => `</${x}>`).join("");
+        }
+      } else if (!m[3] && !VOID.has(t)) stack.push(t);
+    }
+    return null;
+  }
+  let renderSeq = 0;
+  function render(opt) {
+    const seq = ++renderSeq;
     renderViews();
     const found = search(state.q);
     let html;
@@ -611,6 +634,12 @@
     } else {
       const train = () => window.ZTRAIN ? window.ZTRAIN.view() : `<p class="empty">Тренажёр не загрузился: проверь, что рядом лежит файл js/trainer.js.</p>`;
       html = ({ pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, train }[state.view] || viewCat)();
+    }
+    const pre = opt && opt.quick ? previewCut(html, 20000) : null;
+    if (pre) {
+      listEl.innerHTML = pre;
+      requestAnimationFrame(() => setTimeout(() => { if (seq === renderSeq) listEl.innerHTML = html; }, 0));
+      return;
     }
     listEl.innerHTML = html;
     if (!found && state.view === "train" && window.ZTRAIN) window.ZTRAIN.mount(listEl);
@@ -1200,10 +1229,14 @@
     const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-practice],[data-goto-cat],[data-goto-rule],[data-jump],[data-rad-mode]");
     if (!t) return;
     if (t.dataset.view) {
+      const fromNav = navOpen();
       closeNav(false);
       if (t.hasAttribute("data-close")) clearHash();
       state.view = t.dataset.view; state.q = ""; $("#q").value = "";
-      store.set("view", state.view); render(); listEl.focus({ preventScroll: true }); window.scrollTo(0, 0);
+      store.set("view", state.view);
+      const go = () => { window.scrollTo(0, 0); render({ quick: true }); listEl.focus({ preventScroll: true }); };
+      // из шторки: сначала дать ей уехать (анимация идёт отдельно от страницы), потом строить список
+      if (fromNav) requestAnimationFrame(() => setTimeout(go, 0)); else go();
     } else if (t.dataset.radMode) {
       store.set("radMode", t.dataset.radMode); render();
     } else if (t.dataset.practice) {
@@ -1230,7 +1263,9 @@
     } else if (t.dataset.jump) {
       e.preventDefault();
       const el = document.getElementById(t.dataset.jump);
-      if (el) el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      // без плавной прокрутки: она прогоняет через экран тысячи строк и на слабом телефоне тормозит,
+      // а ещё промахивается — строки по пути дорисовываются и меняют высоту
+      if (el) el.scrollIntoView();
     }
   });
   backdrop.addEventListener("click", clearHash);
@@ -1243,10 +1278,10 @@
     }
   });
   let timer = null;
-  $("#q").addEventListener("input", e => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { state.q = e.target.value; render(); }, 120);
-  });
+  // Поиск ждёт паузу в наборе и не дёргается, пока китайская раскладка ещё собирает иероглиф.
+  const runSearch = () => { clearTimeout(timer); timer = setTimeout(() => { if (state.q !== $("#q").value) { state.q = $("#q").value; render({ quick: true }); } }, 180); };
+  $("#q").addEventListener("input", e => { if (!e.isComposing) runSearch(); });
+  $("#q").addEventListener("compositionend", runSearch);
   $("#q").addEventListener("keydown", e => {
     if (e.key === "Enter") { const first = listEl.querySelector(".row"); if (first) location.hash = first.getAttribute("href"); }
   });
@@ -1268,6 +1303,8 @@
   };
   if (window.ZTRAIN) window.ZTRAIN.init(window.ZIDIAN);
 
-  render();
+  // при первом открытии — тоже по-быстрому; при перезагрузке и «назад» — сразу целиком, чтобы браузер вернул прокрутку
+  const nav = (performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {};
+  render({ quick: nav.type === "navigate" && !location.hash });
   route();
 })();

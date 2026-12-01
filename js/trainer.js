@@ -37,7 +37,9 @@
     { g: 4, t: "Легко", d: "сразу и уверенно" }
   ];
   const LEVELS = ["новое", "учу", "знакомо", "знаю", "выучено"];
-  const LEVEL_COLORS = ["#d9dee9", "#a3b3e3", "#6d86d4", "#3a56bd", "#1c2d7c"];
+  // шкала «новое → выучено»: в тёмной теме от тёмного к светлому
+  const LC_LIGHT = ["#d9dee9", "#a3b3e3", "#6d86d4", "#3a56bd", "#1c2d7c"], LC_DARK = ["#343b52", "#3f5296", "#5f78d6", "#93abff", "#d4ddff"];
+  const LEVEL_COLORS = new Proxy([], { get: (t, k) => (document.documentElement.dataset.theme === "dark" ? LC_DARK : LC_LIGHT)[k] });
 
   // Текст с примерами пиньиня (nǐhǎo, ni3hao3): экранировать и набрать примеры шрифтом пиньиня —
   // в шрифте интерфейса тройка с плоским верхом похожа на русскую «З».
@@ -694,7 +696,7 @@
         box.innerHTML = "";
         const cells = document.createElement("div"); cells.className = "strokes"; box.appendChild(cells);
         [...c.it.h].forEach(ch => { const d = document.createElement("div"); d.className = "stroke-cell"; cells.appendChild(d);
-          window.HanziWriter.create(d, ch, { width: 120, height: 120, padding: 8, charDataLoader: Z.charData, showOutline: true }).animateCharacter(); });
+          window.HanziWriter.create(d, ch, { width: 120, height: 120, padding: 8, charDataLoader: Z.charData, showOutline: true, strokeColor: Z.cssv("--ink"), outlineColor: Z.cssv("--rule"), radicalColor: Z.cssv("--seal") }).animateCharacter(); });
       });
       return;
     }

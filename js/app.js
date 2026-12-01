@@ -361,7 +361,9 @@
         if (!r.count) return;
         secCount += r.count;
         const own = pos.subs.length > 1 || sub.title !== pos.title;
-        secBody += `<div class="sub" id="c-${sub.id.replace(".", "-")}">` +
+        const sid = sub.id.replace(".", "-");
+        // если подраздел один и называется так же, как раздел, id уже стоит на разделе — не дублируем
+        secBody += `<div class="sub"${sid === pos.id ? "" : ` id="c-${sid}"`}>` +
           (own ? `<h3 class="sub-h">${esc(sub.title)} <span class="n">${r.count}</span></h3>` : "") +
           (sub.hint ? `<p class="hint">${linkify(sub.hint)}</p>` : "") + r.html + `</div>`;
       });
@@ -535,7 +537,7 @@
       const rs = list.filter(r => r.sec === sec.id);
       if (!rs.length) return;
       toc += `<div class="rt-sec"><a class="rt-h" href="#rs-${sec.id}" data-jump="rs-${sec.id}">${esc(sec.title)}</a><ul>` +
-        rs.map(r => `<li><a href="#r-${r.id}" data-jump="r-${r.id}">${inline(r.title)}</a></li>`).join("") + `</ul></div>`;
+        rs.map(r => `<li><a href="#r-${r.id}" data-jump="r-${r.id}">${noLinks(inline(r.title))}</a></li>`).join("") + `</ul></div>`;
       body += `<section class="sec" id="rs-${sec.id}"><h2 class="sec-h">${esc(sec.title)}</h2>` +
         (sec.hint ? `<p class="hint">${linkify(sec.hint)}</p>` : "") + rs.map(r => ruleHTML(r)).join("") + `</section>`;
     });
@@ -544,9 +546,11 @@
       `Ссылки на правила есть и в карточках слов.</p>` +
       (list.length ? `<nav class="rule-toc" aria-label="Оглавление правил">${toc}</nav>${body}` : `<p class="empty">Нет правил под выбранный фильтр.</p>`);
   }
+  // Ссылка внутри ссылки ломает разметку (браузер закрывает внешнюю), поэтому в заголовке-ссылке иероглифы без ссылок
+  const noLinks = html => html.replace(/<a\b[^>]*>([\s\S]*?)<\/a>/g, '<span class="hzi">$1</span>');
   function ruleLinksHTML(rs) {
     return `<div class="rule-links">${rs.map(r =>
-      `<a class="rule-link" href="#r=${esc(r.id)}"><span class="rl-t">${inline(r.title)}</span><span class="rl-l">${esc(r.lead)}</span></a>`).join("")}</div>`;
+      `<a class="rule-link" href="#r=${esc(r.id)}"><span class="rl-t">${noLinks(inline(r.title))}</span><span class="rl-l">${esc(r.lead)}</span></a>`).join("")}</div>`;
   }
   function searchRules(qRaw) {
     const q = qRaw.trim().toLowerCase().replace(/ё/g, "е");
@@ -614,9 +618,12 @@
     }
     return null;
   }
+  // Иероглиф раздела: водяной знак в углу листа и печать у заголовка
+  const SEC_CH = { pinyin: "音", ru: "译", cat: "词", mw: "量", color: "色", date: "日", hsk: "级", chars: "字", train: "练", rules: "法", diff: "辨", radicals: "部", search: "找" };
   let renderSeq = 0;
   function render(opt) {
     const seq = ++renderSeq;
+    listEl.style.setProperty("--sec-ch", `"${SEC_CH[state.q.trim() ? "search" : state.view] || "字"}"`);
     renderViews();
     const found = search(state.q);
     let html;
@@ -668,6 +675,8 @@
   // ================= карточка слова =================
   const sheet = $("#entry"), backdrop = $("#backdrop");
   let lastFocus = null;
+  // цвета для Hanzi Writer берём из CSS-переменных, чтобы прописи были видны и в тёмной теме
+  const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   const ICON_SOUND = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>`;
 
   // Плашка цвета; "rainbow" — радуга для 彩色
@@ -686,7 +695,7 @@
     const lvl = w.hsk ? `<span class="tag">HSK ${w.hsk === 7 ? "7–9" : w.hsk}</span>` : `<span class="tag">вне HSK</span>`;
     return `<div class="e-sense">` +
       `<div><span class="e-py">${esc(pyOf(w))}</span>${all && all.length > 1 ? sayBtn(w.h, w.p, `${w.h} ${pyOf(w)}`) : ""}` +
-      (say ? `<span class="e-say">произносится <a class="py" href="#r=${say.rule}" title="Почему: ${esc((ruleById.get(say.rule) || {}).title || "")}">${esc(say.py)}</a></span>` : "") + `</div>` +
+      (say ? ` <span class="e-say">произносится <a class="py" href="#r=${say.rule}" title="Почему: ${esc((ruleById.get(say.rule) || {}).title || "")}">${esc(say.py)}</a></span>` : "") + `</div>` +
       `<p class="e-ru">${w.color ? swatch(w, "swatch") + " " : ""}${esc(w.r)}</p>` +
       (w.n ? `<p class="e-note">${linkify(w.n, w.h)}</p>` : "") +
       `<div class="e-tags">${w.my ? `<span class="tag my">из моей тетради</span>` : ""}${tags}${lvl}` +
@@ -1038,7 +1047,7 @@
         if (cap) { const fc = document.createElement("figcaption"); fc.textContent = cap; fig.appendChild(fc); }
         box.appendChild(fig);
         const wr = window.HanziWriter.create(cell, c, {
-          width: 132, height: 132, padding: 8, strokeColor: "#18213d", radicalColor: "#bf3427",
+          width: 132, height: 132, padding: 8, strokeColor: cssv("--ink"), radicalColor: cssv("--seal"), outlineColor: cssv("--rule"),
           strokeAnimationSpeed: 1.1, delayBetweenStrokes: 180, showOutline: true, charDataLoader: charData,
           onLoadCharDataError: () => { cell.textContent = "нет данных"; }
         });
@@ -1140,7 +1149,7 @@
         let data = null;
         const wr = window.HanziWriter.create(cell, c, {
           width: size, height: size, padding: 14, showCharacter: false, showOutline: opt.outline !== false,
-          strokeColor: "#18213d", outlineColor: "#c9d2e6", drawingColor: "#2b47ad", highlightColor: "#bf3427",
+          strokeColor: cssv("--ink"), outlineColor: cssv("--rule"), drawingColor: cssv("--pen"), highlightColor: cssv("--seal"),
           drawingWidth: 26, showHintAfterMisses: 3, highlightOnComplete: true, leniency: chk.leniency,
           charDataLoader: (ch, ok, fail) => charData(ch, d => { data = d; ok(d); }, fail),
           onLoadCharDataError: () => { cell.textContent = "нет данных о чертах"; k++; setTimeout(next, 600); }
@@ -1297,11 +1306,48 @@
     WORDS, CH, CATS, subInfo, RADS, radByN, CHAR_RAD, byH, maxLen,
     pyOf, sylInfo, markTone, joinPy, sandhi, esc, href, store, plural, nWords, isHan, fmtDate, swatch,
     say, stopSound, hasAudio: (h, p) => !!planSay(h, p), ttsSay,
-    loadWriter, charData, practice, render: () => render(),
+    loadWriter, charData, practice, render: () => render(), cssv,
     sheetOpen: () => !sheet.hidden, ICON_SOUND,
     topOffset: () => mobile.matches ? topEl.offsetHeight : 0
   };
   if (window.ZTRAIN) window.ZTRAIN.init(window.ZIDIAN);
+
+  // ================= тема: светлая / тёмная =================
+  const themeBtn = $("#themeBtn"), themeMeta = document.querySelector('meta[name="theme-color"]');
+  const sysDark = matchMedia("(prefers-color-scheme: dark)");
+  function applyTheme(t, redraw) {
+    document.documentElement.dataset.theme = t;
+    const dark = t === "dark";
+    themeBtn.setAttribute("aria-pressed", String(dark));
+    themeBtn.title = dark ? "Светлая тема" : "Тёмная тема"; themeBtn.setAttribute("aria-label", themeBtn.title);
+    if (themeMeta) themeMeta.content = cssv("--desk");
+    if (redraw) { render(); route(); }  // прописи и графики перерисуются в новых цветах
+  }
+  themeBtn.addEventListener("click", () => {
+    const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    store.set("theme", t); applyTheme(t, true);
+  });
+  // пока тему не выбрали вручную, она следует за настройкой системы
+  sysDark.addEventListener("change", e => { if (!store.get("theme", null)) applyTheme(e.matches ? "dark" : "light", true); });
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light", false);
+
+  // Иероглифы на столе: бледные, повёрнутые, из слов тетради; каждый раз немного разные
+  (function deskHanzi() {
+    const pool = [...new Set(WORDS.filter(w => w.my).flatMap(w => [...w.h]).filter(c => /\p{Script=Han}/u.test(c)))];
+    if (!pool.length) return;
+    const layer = document.createElement("div");
+    layer.className = "desk-hz"; layer.setAttribute("aria-hidden", "true");
+    const N = 30, cols = 6, rows = 5;
+    let html = "";
+    for (let k = 0; k < N; k++) {
+      // по ячейкам сетки 6×5 со сдвигом — чтобы иероглифы не сбивались в кучу
+      const x = ((k % cols) + 0.15 + Math.random() * 0.7) / cols * 100, y = ((Math.floor(k / cols) % rows) + 0.1 + Math.random() * 0.8) / rows * 100;
+      const size = Math.round(44 + Math.random() * 110), rot = Math.round((Math.random() - 0.5) * 36);
+      html += `<span style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;font-size:${size}px;transform:translate(-50%,-50%) rotate(${rot}deg)">${esc(pool[Math.floor(Math.random() * pool.length)])}</span>`;
+    }
+    layer.innerHTML = html;
+    document.body.prepend(layer);
+  })();
 
   // при первом открытии — тоже по-быстрому; при перезагрузке и «назад» — сразу целиком, чтобы браузер вернул прокрутку
   const nav = (performance.getEntriesByType && performance.getEntriesByType("navigation")[0]) || {};

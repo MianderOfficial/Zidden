@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://zidden.ru/sitemap.xml

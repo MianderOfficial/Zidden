@@ -625,7 +625,7 @@
       const rs = searchRules(state.q);
       html = `<h1 class="page-title">Поиск: «${esc(state.q.trim())}»</h1>`;
       if (!found.length && !rs.length) {
-        html += `<p class="empty">Ничего не нашлось. Попробуй пиньинь без тонов (<b>xuexi</b>), с цифрами тонов (<b>xue2xi2</b>), иероглиф или слово по-русски.</p>`;
+        html += `<p class="empty">Ничего не нашлось. Попробуй пиньинь без тонов (<b class="py">xuexi</b>), со знаками тонов (<b class="py">xuéxí</b>) или с цифрами тонов после слогов (<b class="py">xue2xi2</b>), иероглиф или слово по-русски.</p>`;
       } else {
         html += `<p class="page-lead">${nWords(found.length)}${rs.length ? ` и ${rs.length} ${plural(rs.length, "правило", "правила", "правил")}` : ""}. Фильтры при поиске не действуют.</p>`;
         if (rs.length) html += `<h2 class="letter">Правила</h2>` + ruleLinksHTML(rs) + (found.length ? `<h2 class="letter">Слова</h2>` : "");
@@ -713,7 +713,7 @@
     const rd = CH[c];
     if (!rd) return "";
     return `<section class="e-sec"><h2 class="e-sec-h">Иероглиф ${esc(c)}: ${rd.length > 1 ? "чтения и значения" : "значение"}</h2>` +
-      `<ul class="readings">${rd.map(r => `<li>${sayBtn(c, r[0], `${c} ${r[0]}`)}<span class="py">${esc(r[0])}</span>${esc(r[1])}</li>`).join("")}</ul></section>`;
+      `<ul class="readings">${rd.map(r => `<li>${sayBtn(c, r[0], `${c} ${r[0]}`)}<span class="py">${esc(r[0])}</span> — ${esc(r[1])}</li>`).join("")}</ul></section>`;
   }
   // Сочетания: слова, в которые входит h, в виде «часть + h + часть = слово»
   function piece(s) {

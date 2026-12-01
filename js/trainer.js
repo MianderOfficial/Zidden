@@ -25,7 +25,7 @@
     { id: "choice-prod", mode: "choice", skill: "prod", t: "Выбери иероглифы", d: "По переводу найди слово среди похожих по длине." },
     { id: "choice-aud", mode: "choice", skill: "aud", t: "На слух", d: "Слушаешь запись и выбираешь, какое это слово." },
     { id: "tones", mode: "tones", skill: "ton", t: "Тоны", d: "Расставь тон каждому слогу, потом послушай." },
-    { id: "type", mode: "type", skill: "ton", t: "Пиньинь с клавиатуры", d: "Напиши чтение с цифрами тонов: ni3hao3." },
+    { id: "type", mode: "type", skill: "ton", t: "Пиньинь с клавиатуры", d: "Напиши, как читается слово, вместе с тонами: знаками (nǐhǎo) или цифрой после каждого слога (ni3hao3)." },
     { id: "write", mode: "write", skill: "wri", t: "Прописи", d: "Пишешь иероглифы мышью, пером планшета или пальцем — каждая черта проверяется.", rad: true },
     { id: "build", mode: "build", t: "Собери фразу", d: "Составь китайское предложение из слов по переводу." },
     { id: "hsk", mode: "hsk", t: "Пробный тест HSK 1", d: "40 заданий на аудирование и чтение, 200 баллов, зачёт от 120." }
@@ -38,6 +38,10 @@
   ];
   const LEVELS = ["новое", "учу", "знакомо", "знаю", "выучено"];
   const LEVEL_COLORS = ["#d9dee9", "#a3b3e3", "#6d86d4", "#3a56bd", "#1c2d7c"];
+
+  // Текст с примерами пиньиня (nǐhǎo, ni3hao3): экранировать и набрать примеры шрифтом пиньиня —
+  // в шрифте интерфейса тройка с плоским верхом похожа на русскую «З».
+  const pyText = s => esc(s).replace(/\(([a-zāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü0-9 ,=]+)\)/g, (m, x) => `(<span class="py">${x}</span>)`);
 
   // ================= хранилище =================
   function fresh() { return { v: 1, cards: {}, log: {}, sets: [], tests: [], opt: {} }; }
@@ -301,7 +305,7 @@
       } else if (x.mode === "build") meta = `${sentencePool(d).length} ${Z.plural(sentencePool(d).length, "фраза", "фразы", "фраз")}`;
       else if (x.mode === "hsk") { const b = db.tests.length ? Math.max(...db.tests.map(t => t.score)) : null; meta = b === null ? "ещё не проходил" : `лучший результат ${b}`; }
       return `<button type="button" class="ex${x.id === e.id ? " on" : ""}" data-tr-ex="${x.id}" aria-pressed="${x.id === e.id}">` +
-        `<span class="ex-t">${esc(x.t)}</span><span class="ex-d">${esc(x.d)}</span><span class="ex-m">${meta}</span></button>`;
+        `<span class="ex-t">${esc(x.t)}</span><span class="ex-d">${pyText(x.d)}</span><span class="ex-m">${meta}</span></button>`;
     }).join("") + `</div></section>`;
     if (e.skill) {
       const ds = deckStats(d, e.skill);
@@ -522,7 +526,8 @@
     if (!c.state.flipped) {
       return `<div class="fcard">${front}</div><div class="tr-actions"><button type="button" class="btn-go" data-tr-flip data-focus>Показать ответ <kbd>пробел</kbd></button></div>`;
     }
-    return `<div class="fcard flipped">${S.sk === "prod" ? `<p class="fc-prompt small-prompt">${esc(it.r)}</p>` : ""}${backHTML(it)}</div>` +
+    // перевод уже есть на обороте под пиньинем — сверху его не повторяем
+    return `<div class="fcard flipped">${backHTML(it)}</div>` +
       `<div class="tr-actions"><p class="tr-keys">Насколько легко вспомнилось? Под кнопкой — когда карточка вернётся.</p>${gradeButtons(it)}</div>`;
   }
   // --- выбор ответа ---
@@ -580,14 +585,14 @@
         if (done && t === truth[k]) cls += " right";
         else if (done && st0.tones[k] === t) cls += " wrong";
         return `<button type="button" class="${cls}" data-tr-tone="${k}:${t}"${done ? " disabled" : ""} aria-label="${t === 5 ? "лёгкий тон" : t + "-й тон"}" title="${t === 5 ? "лёгкий тон" : t + "-й тон"}">` +
-          `<span class="py">${esc(Z.markTone(Z.sylInfo(s).base, t))}</span><small>${t === 5 ? "лёгкий" : t}</small></button>`;
+          `<span class="py">${esc(Z.markTone(Z.sylInfo(s).base, t))}</span><small>${t === 5 ? "лёгкий" : t + "-й"}</small></button>`;
       }).join("");
       return `<div class="tone-line"><span class="hz tl-hz">${esc(ch)}</span><span class="py tl-base">${esc(base)}</span><div class="tone-btns" role="group" aria-label="Тон слога ${esc(base)}">${btns}</div></div>`;
     }).join("");
     const ok = done && st0.tones.every((t, k) => t === truth[k]);
     const after = done
       ? `<div class="tr-actions"><p class="verdict ${ok ? "ok" : "bad"}">${ok ? "Верно!" : "Есть ошибка."} <span class="py">${esc(it.py)}</span> ${sayBtn(it)}</p><button type="button" class="btn-go" data-tr-next data-focus>Дальше <kbd>пробел</kbd></button></div>`
-      : `<div class="tr-actions"><p class="tr-keys">Цифры 1–4 и 5 (лёгкий тон) — по слогам подряд.</p><button type="button" class="btn-go" data-tr-check${st0.tones.every(t => t) ? "" : " disabled"}>Проверить</button></div>`;
+      : `<div class="tr-actions"><p class="tr-keys kbd-hint">С клавиатуры: нажимай цифры 1–4 и 5 (лёгкий тон) по слогам подряд.</p><button type="button" class="btn-go" data-tr-check${st0.tones.every(t => t) ? "" : " disabled"}>Проверить</button></div>`;
     return `<div class="fcard"><p class="fc-q-label">Расставь тоны</p><div class="fc-hz hz">${esc(it.h)}</div><p class="fc-ru">${esc(it.r)}</p><div class="tone-lines">${rows}</div></div>${after}`;
   }
   function setTone(k, t) {
@@ -644,8 +649,8 @@
         `<button type="button" class="btn-go" data-tr-next data-focus>Дальше <kbd>Enter</kbd></button></div>`;
     }
     return `<div class="fcard"><p class="fc-q-label">Как это читается?</p><div class="fc-hz hz">${esc(it.h)}</div><p class="fc-ru">${esc(it.r)}</p>` +
-      `<form class="type-form" data-tr-typeform><label class="vh" for="tr-type">Пиньинь с цифрами тонов</label><input id="tr-type" data-tr-type type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="например: ni3hao3" value="${esc(st0.val || "")}"${done ? " readonly" : ""}>` +
-      (done ? "" : `<button class="btn-go" type="submit">Проверить</button>`) + `</form><p class="tr-keys">Тоны — цифрами после слога (5 или ничего — лёгкий тон) или знаками: nǐhǎo. ü можно писать как v.</p></div>${after}`;
+      `<form class="type-form" data-tr-typeform><label class="vh" for="tr-type">Чтение с тонами</label><input id="tr-type" data-tr-type type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="nǐhǎo или ni3hao3" value="${esc(st0.val || "")}"${done ? " readonly" : ""}>` +
+      (done ? "" : `<button class="btn-go" type="submit">Проверить</button>`) + `</form><p class="tr-keys">${pyText("Тоны пиши знаками (nǐhǎo) или цифрой после каждого слога (ni3hao3). Лёгкий тон — цифра 5 или без цифры (ma5, ma), ü можно заменить на v (nv3 = nǚ).")}</p></div>${after}`;
   }
   function checkType(val) {
     const c = cur();
@@ -674,7 +679,7 @@
     let after = "";
     if (st0.res) {
       const r = st0.res;
-      after = `<div class="tr-actions"><p class="verdict ${r.g >= 3 ? "ok" : "bad"}">${r.g >= 3 ? "Отлично!" : r.g === 2 ? "Получилось, но с ошибками." : "Стоит повторить."} Ошибок: ${r.mistakes}${r.hints ? `, подсказок: ${r.hints}` : ""}.</p>` +
+      after = `<div class="tr-actions"><p class="verdict ${r.g >= 3 ? "ok" : "bad"}">${r.gave ? "Посмотри, как пишется: карточка вернётся в конце." : `${r.g >= 3 ? "Отлично!" : r.g === 2 ? "Получилось, но с ошибками." : "Стоит повторить."} Ошибок: ${r.mistakes}${r.hints ? `, подсказок: ${r.hints}` : ""}.`}</p>` +
         `<div class="fc-hz hz small-hz">${esc(it.h)}</div><button type="button" class="btn-go" data-tr-next data-focus>Дальше <kbd>пробел</kbd></button></div>`;
     }
     return `<div class="fcard write-card"><p class="fc-q-label">Напиши ${it.kind === "k" ? "ключ" : hzLen(it.h) > 1 ? "слово" : "иероглиф"}</p>${prompt}` +
@@ -769,7 +774,10 @@
         `<div class="btn-row tr-end"><button type="button" class="btn-go" data-tr-build-again>Ещё фразы</button><button type="button" class="btn" data-tr-stop data-focus>К тренажёру</button></div></div>`;
     }
     const q = S.qs[S.i], done = q.checked != null;
-    const line = q.sel.map((k, j) => `<button type="button" class="tile on" data-tr-untile="${j}"${done ? " disabled" : ""}><span class="hz">${esc(q.bank[k].t)}</span></button>`).join("");
+    const tileOn = (k, j) => `<button type="button" class="tile on" data-tr-untile="${j}"${done ? " disabled" : ""}><span class="hz">${esc(q.bank[k].t)}</span></button>`;
+    // знак в конце фразы (。？！) приклеен к последнему слову, чтобы не переносился отдельно
+    const line = q.sel.map((k, j) => j < q.sel.length - 1 ? tileOn(k, j)
+      : `<span class="tile-last">${tileOn(k, j)}${q.tail ? `<span class="hz build-tail">${esc(q.tail)}</span>` : ""}</span>`).join("");
     const bank = q.bank.map((b, k) => `<button type="button" class="tile${q.sel.includes(k) ? " used" : ""}" data-tr-tile="${k}"${done || q.sel.includes(k) ? " disabled" : ""}><span class="hz">${esc(b.t)}</span></button>`).join("");
     const after = done
       ? `<div class="tr-actions"><p class="verdict ${q.checked ? "ok" : "bad"}">${q.checked ? "Верно!" : "Не совсем. Правильно:"} <span class="hz big-zh">${esc(q.zh)}</span></p>` +
@@ -777,7 +785,7 @@
       : `<div class="tr-actions"><button type="button" class="btn-go" data-tr-build-check${q.sel.length ? "" : " disabled"}>Проверить</button></div>`;
     return `<div class="tr-session" data-mode="build"><p class="tr-kicker">Собери фразу · ${esc(S.d.t)}</p>${top(S.i, S.qs.length)}` +
       `<div class="fcard"><p class="fc-q-label">Переведи на китайский</p><p class="fc-prompt">${esc(q.ru)}</p>` +
-      `<div class="build-line${done ? (q.checked ? " ok" : " bad") : ""}" aria-label="Твоя фраза">${line || `<span class="muted small">Нажимай на слова ниже по порядку</span>`}<span class="hz">${esc(q.tail)}</span></div>` +
+      `<div class="build-line${done ? (q.checked ? " ok" : " bad") : ""}" aria-label="Твоя фраза">${line || `<span class="muted small">Нажимай на слова ниже по порядку</span>`}</div>` +
       `<div class="build-bank">${bank}</div><p class="tr-keys">В наборе есть два лишних слова.</p></div>${after}</div>`;
   }
   function buildCheck() {
@@ -851,17 +859,24 @@
     else if (q.kind === "aud-ru") body = `<p class="fc-q-label">Что значит слово, которое прозвучало?</p>${play}`;
     else if (q.kind === "tf-hz") body = `<p class="fc-q-label">Верный ли перевод?</p><div class="fc-hz hz">${esc(q.it.h)}</div><p class="fc-prompt">${esc(q.shown)}</p>`;
     else if (q.kind === "py-hz") body = `<p class="fc-q-label">Какими иероглифами пишется?</p><p class="fc-prompt py big-py">${esc(q.it.py)}</p>`;
-    else if (q.kind === "gap") body = `<p class="fc-q-label">Какое слово пропущено?</p><p class="hz big-zh">${esc(q.zh.replace(q.it.h, "（　）"))}</p><p class="muted">${esc(q.ru)}</p>`;
+    else if (q.kind === "gap") body = `<p class="fc-q-label">Какое слово пропущено?</p><p class="hz big-zh">${gapHTML(q.zh, q.it.h)}</p><p class="muted">${esc(q.ru)}</p>`;
     else body = `<p class="fc-q-label">Выбери перевод</p><div class="fc-hz hz">${esc(q.it.h)}</div>`;
     const label = o => typeof o === "string" ? esc(o) : (q.kind === "aud-ru" || q.kind === "hz-ru") ? `<span class="opt-ru">${esc(o.r)}</span>` : `<span class="hz opt-hz">${esc(o.h)}</span>`;
     const opts = q.opts.map((o, k) => `<button type="button" class="opt${pk === k ? " chosen" : ""}" data-tr-hsk-pick="${k}"><kbd>${k + 1}</kbd>${label(o)}</button>`).join("");
     const mins = Math.floor((Date.now() - S.t0) / 60000);
-    return `<div class="tr-session" data-mode="hsk"><p class="tr-kicker">Пробный тест HSK 1 · ${esc(q.part)} · идёт ${mins} мин</p>` +
+    return `<div class="tr-session" data-mode="hsk"><p class="tr-kicker">Пробный тест HSK 1 · ${esc(q.part)}${mins ? ` · <span class="nw">идёт ${mins} мин</span>` : ""}</p>` +
       `<div class="tr-top"><button type="button" class="btn" data-tr-stop>✕ Выйти</button><div class="tr-progress"><i style="width:${S.picks.filter(p => p != null).length / n * 100}%"></i></div><span class="tr-count">${S.i + 1} / ${n}</span></div>` +
       `<div class="fcard">${body}</div><div class="opts${typeof q.opts[0] !== "string" && (q.kind === "aud-ru" || q.kind === "hz-ru") ? " opts-ru" : ""}${typeof q.opts[0] === "string" ? " opts-tf" : ""}">${opts}</div>` +
       `<div class="tr-actions btn-row"><button type="button" class="btn" data-tr-hsk-prev${S.i ? "" : " disabled"}>← Назад</button>` +
       (S.i < n - 1 ? `<button type="button" class="btn-go" data-tr-hsk-next${pk == null ? "" : " data-focus"}>Дальше →</button>` : `<button type="button" class="btn-go" data-tr-hsk-finish>Закончить тест</button>`) +
       `</div><p class="tr-keys">Ответы проверяются в конце, как на экзамене. Пропущенные вопросы можно оставить пустыми.</p></div>`;
+  }
+  // Фраза с пропуском: скобки (　) держатся вместе с соседним иероглифом и знаком после них
+  function gapHTML(zh, h) {
+    const k = zh.indexOf(h);
+    if (k < 0) return esc(zh);
+    const pre = zh.slice(0, k), post = zh.slice(k + h.length), punct = (post.match(/^[，。？！、；：,.?!]+/) || [""])[0];
+    return esc(pre.slice(0, -1)) + `<span class="nw">${esc(pre.slice(-1))}（　）${esc(punct)}</span>` + esc(post.slice(punct.length));
   }
   function hskFinish() {
     const missing = S.picks.filter(p => p == null).length;
@@ -883,8 +898,8 @@
       `<div class="tr-summary"><div class="tr-stat"><span class="v">${li}</span><span class="t">аудирование из 100</span></div><div class="tr-stat"><span class="v">${re}</span><span class="t">чтение из 100</span></div>` +
       `<div class="tr-stat"><span class="v">${Math.max(1, Math.round((S.t1 - S.t0) / 60000))} мин</span><span class="t">заняло</span></div></div>` +
       `<p class="tr-hint">Зачёт — от 120 баллов, как на экзамене HSK 1 в формате 40 вопросов. Формат упрощён: без картинок и диалогов, только слова и фразы из словаря.</p>` +
-      (wrong.length ? `<h3 class="tr-h3">Ошибки (${wrong.length})</h3><div class="tbl-wrap"><table class="rtable"><thead><tr><th>Задание</th><th>Слово</th><th>Твой ответ</th><th>Правильно</th></tr></thead><tbody>` +
-        wrong.map(({ q, p }) => `<tr><td class="small">${esc(q.part)}</td><td><a class="lk" href="${Z.href(q.it.h)}"><span class="hz">${esc(q.it.h)}</span></a> <span class="py">${esc(q.it.py)}</span></td><td class="small">${esc(ans(q, p))}</td><td class="small">${esc(ans(q, q.ans))}</td></tr>`).join("") +
+      (wrong.length ? `<h3 class="tr-h3">Ошибки (${wrong.length})</h3><div class="tbl-wrap"><table class="rtable rtable-stack"><thead><tr><th>Задание</th><th>Слово</th><th>Твой ответ</th><th>Правильно</th></tr></thead><tbody>` +
+        wrong.map(({ q, p }) => `<tr><td class="small" data-l="Задание">${esc(q.part)}</td><td data-l="Слово"><a class="lk" href="${Z.href(q.it.h)}"><span class="hz">${esc(q.it.h)}</span></a> <span class="py">${esc(q.it.py)}</span></td><td class="small" data-l="Твой ответ">${esc(ans(q, p))}</td><td class="small" data-l="Правильно">${esc(ans(q, q.ans))}</td></tr>`).join("") +
         `</tbody></table></div>` : `<p class="verdict ok">Ни одной ошибки!</p>`) +
       `<div class="btn-row tr-end"><button type="button" class="btn-go" data-tr-hsk-again>Пройти ещё раз</button><button type="button" class="btn" data-tr-stop data-focus>К тренажёру</button></div></div>`;
   }

@@ -371,6 +371,7 @@ a.lk, .hzi { font-family: var(--hz); font-size: 1.1em; }
   /* разделы и фильтры — шторка справа */
   .side {
     position: fixed; top: 0; right: 0; bottom: 0; width: min(330px, 88vw); max-height: none; z-index: 30;
+    align-self: stretch; height: auto;          /* иначе в сетке шторка растягивается по содержимому и не листается */
     overflow-y: auto; overscroll-behavior: contain; background: var(--paper); padding: 0 14px 28px;
     box-shadow: -18px 0 40px -20px rgba(24,33,61,.55);
     transform: translateX(105%); visibility: hidden; transition: transform .24s ease, visibility 0s linear .24s;

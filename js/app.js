@@ -216,6 +216,7 @@
 
   // ================= состояние =================
   const VIEWS = [
+    { id: "home", title: "Главная", home: true },
     { id: "pinyin", title: "По пиньиню A–Z" },
     { id: "ru", title: "По-русски А–Я" },
     { id: "cat", title: "Части речи" },
@@ -230,7 +231,7 @@
     { id: "radicals", title: "Ключи", ref: true }
   ];
   const state = {
-    view: store.get("view", "cat"),
+    view: "home",  // при входе на сайт всегда открывается главная
     onlyMy: store.get("onlyMy", false),
     showParts: store.get("showParts", true),
     hsk: store.get("hsk", ""),
@@ -442,6 +443,42 @@
       (r.nm ? `<span class="rt-nm"><span class="hz">${esc(r.nm)}</span> <span class="py">${esc(r.np)}</span></span>` : `<span class="rt-nm"><span class="py">${esc(r.p)}</span></span>`) +
       `<span class="k">${n ? `${n} ${plural(n, "иероглиф", "иероглифа", "иероглифов")}` : "нет в словаре"}</span></span></a>`;
   }
+  // ================= главная =================
+  const GITHUB = "https://github.com/MianderOfficial/Zidden";
+  function viewHome() {
+    // слово дня: одно и то же весь день, из тетради и с живой записью
+    const pool = WORDS.filter(w => w.my && AW.has(w.h));
+    const d = new Date(), day = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5) + d.getFullYear() * 400;
+    const w = pool.length ? pool[(day * 7919) % pool.length] : WORDS[0];
+    const n = id => VIEWS.find(v => v.id === id);
+    const tiles = [
+      ["pinyin", "词", "Словарь", `${nWords(WORDS.length)}: весь HSK 1 и слова из тетради. По пиньиню, по-русски, по частям речи и по уровню HSK.`],
+      ["train", "练", "Тренажёр", "Карточки с интервальным повторением, тоны, пиньинь, прописи, «Собери фразу» и пробный тест HSK 1."],
+      ["rules", "法", "Правила", `${RULES.length} ${plural(RULES.length, "правило", "правила", "правил")} грамматики и произношения с формулами, примерами и частыми ошибками.`],
+      ["diff", "辨", "Не путать", `${GROUPS.filter(g => g.kind === "diff").length} групп похожих слов, разобранных рядом: 喜欢 и 爱, 会, 能 и 可以…`],
+      ["chars", "字", "Иероглифы", `${Object.keys(CH).length} иероглифов: значение, порядок черт, прописи и все слова с ними.`],
+      ["radicals", "部", "Ключи", `Все ${RADS.length} ключей: как называются по-китайски, что значат и в каких иероглифах встречаются.`]
+    ];
+    return `<h1 class="page-title"><span class="home-brand">Zidden</span> — китайский словарь</h1>` +
+      `<p class="page-lead home-lead">Словарь китайского, который вырос из моей тетради с занятий. Здесь всё связано между собой: открываешь слово и сразу видишь, из каких иероглифов оно состоит, как звучит у носителя, как пишется по чертам, с чем его не стоит путать и какие правила к нему относятся.</p>` +
+      `<section class="home-wod" aria-labelledby="wod-h">` +
+        `<h2 class="home-h" id="wod-h">Слово дня</h2>` +
+        `<div class="wod-card"><a class="wod-hz hz" href="${href(w.h)}" lang="zh-Hans">${esc(w.h)}</a>` +
+        `<div class="wod-body"><p class="wod-py"><span class="py">${esc(pyOf(w))}</span> ${sayBtn(w.h, w.p, w.h)}</p>` +
+        `<p class="wod-r">${esc(w.r)}</p><a class="lk small" href="${href(w.h)}">Открыть карточку слова</a></div></div>` +
+      `</section>` +
+      `<section aria-labelledby="start-h"><h2 class="home-h" id="start-h">С чего начать</h2>` +
+        `<div class="home-tiles">${tiles.map(([id, ch, t, d]) => n(id) ? `<button type="button" class="home-tile" data-view="${id}"><span class="ht-seal hz" aria-hidden="true">${ch}</span><span class="ht-t">${t}</span><span class="ht-d">${esc(d)}</span></button>` : "").join("")}</div>` +
+        `<p class="home-search">Искать можно сразу, в поле наверху: иероглифом, пиньинем <span class="py">(xuexi, xuéxí, xue2xi2)</span> или по-русски<span class="kbd-hint">. Быстро перейти в поиск — клавиша <kbd>/</kbd></span>.</p>` +
+      `</section>` +
+      `<section class="home-open" aria-labelledby="open-h">` +
+        `<h2 class="home-h" id="open-h">Открытый и бесплатный проект</h2>` +
+        `<p>Zidden — некоммерческий проект с открытым кодом для всех, кто учит китайский. Без рекламы и регистрации, а прогресс тренажёра хранится только в твоём браузере. Код, слова и правила лежат на GitHub: можно посмотреть, как всё устроено, предложить исправление или сделать на его основе свой словарь.</p>` +
+        `<a class="btn-go home-gh" href="${GITHUB}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7 3 12l5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Открыть на GitHub</a>` +
+        `<p class="small muted">Голос — записи носителя Yue Tan (CC BY-SA), порядок черт — Make Me a Hanzi и Hanzi Writer. Все источники и лицензии — в README на GitHub.</p>` +
+      `</section>`;
+  }
+
   function viewRadicals() {
     const mode = store.get("radMode", "used");
     const list = RADS.filter(r => mode === "all" || (mode === "top" ? r.top : r.ch.length));
@@ -619,7 +656,7 @@
     return null;
   }
   // Иероглиф раздела: водяной знак в углу листа и печать у заголовка
-  const SEC_CH = { pinyin: "音", ru: "译", cat: "词", mw: "量", color: "色", date: "日", hsk: "级", chars: "字", train: "练", rules: "法", diff: "辨", radicals: "部", search: "找" };
+  const SEC_CH = { home: "典", pinyin: "音", ru: "译", cat: "词", mw: "量", color: "色", date: "日", hsk: "级", chars: "字", train: "练", rules: "法", diff: "辨", radicals: "部", search: "找" };
   let renderSeq = 0;
   function render(opt) {
     const seq = ++renderSeq;
@@ -640,7 +677,7 @@
       }
     } else {
       const train = () => window.ZTRAIN ? window.ZTRAIN.view() : `<p class="empty">Тренажёр не загрузился: проверь, что рядом лежит файл js/trainer.js.</p>`;
-      html = ({ pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, train }[state.view] || viewCat)();
+      html = ({ home: viewHome, pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, train }[state.view] || viewCat)();
     }
     const pre = opt && opt.quick ? previewCut(html, 20000) : null;
     if (pre) {
@@ -665,7 +702,8 @@
     };
     const btn = v => `<button type="button" class="view-btn" role="tab" data-view="${v.id}" aria-selected="${!state.q && state.view === v.id}">` +
       `<span>${v.title}</span><span class="cnt">${counts[v.id]}</span></button>`;
-    $("#views").innerHTML = VIEWS.filter(v => !v.ref && !v.learn).map(btn).join("");
+    $("#views0").innerHTML = VIEWS.filter(v => v.home).map(v => `<button type="button" class="view-btn" data-view="home" aria-current="${!state.q && state.view === "home" ? "page" : "false"}"><span>${v.title}</span></button>`).join("");
+    $("#views").innerHTML = VIEWS.filter(v => !v.ref && !v.learn && !v.home).map(btn).join("");
     $("#views2").innerHTML = VIEWS.filter(v => v.ref).map(btn).join("");
     $("#views3").innerHTML = VIEWS.filter(v => v.learn).map(btn).join("");
     const my = WORDS.filter(w => w.my).length;
@@ -1238,6 +1276,7 @@
     const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-practice],[data-goto-cat],[data-goto-rule],[data-jump],[data-rad-mode]");
     if (!t) return;
     if (t.dataset.view) {
+      if (t.tagName === "A") e.preventDefault();  // логотип: без лишнего «#» в адресе
       const fromNav = navOpen();
       closeNav(false);
       if (t.hasAttribute("data-close")) clearHash();

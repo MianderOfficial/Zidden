@@ -223,12 +223,21 @@
     mount(root);
     const fb = root.querySelector("[data-focus]");
     if (fb) fb.focus({ preventScroll: true });
+    fitActions();
   }
+  // повёрнутый телефон: экран низкий — докрутить так, чтобы кнопки ответа были видны
+  function fitActions() {
+    if (!S || !root || !LANDSCAPE.matches) return;
+    const act = root.querySelector(".grades, .opts, .tone-grid, .type-form, .tr-next, [data-tr-flip], [data-tr-next]");
+    if (act && act.getBoundingClientRect().bottom > innerHeight) act.scrollIntoView({ block: "end" });
+  }
+  const LANDSCAPE = matchMedia("(max-height: 520px) and (orientation: landscape) and (pointer: coarse)");
   // начало и конец занятия: верх тренажёра должен быть на экране
   function toTop() {
     if (!root) return;
     const off = Z.topOffset ? Z.topOffset() : 0, y = root.getBoundingClientRect().top - off;
     if (y < 0) window.scrollTo({ top: window.scrollY + y - 12 });
+    fitActions();
   }
 
   // ---------- главная ----------

@@ -1173,8 +1173,10 @@
       let k = 0, mistakes = 0, hints = 0;
       const wrap = document.createElement("div"); wrap.className = "practice";
       box.appendChild(wrap);
+      let timer = 0;
       const next = () => {
-        if (k >= chars.length) { done({ mistakes, hints }); return; }
+        clearTimeout(timer);
+        if (k >= chars.length) { const r = { mistakes, hints }; if (opt.onDone) opt.onDone(r); done(r); return; }
         const c = chars[k];
         const ck = writeCheckId(), chk = WCHECK[ck];
         wrap.innerHTML = `<div class="practice-cell" data-pc></div><p class="practice-note muted small">${chars.length > 1 ? `Иероглиф ${k + 1} из ${chars.length}. ` : ""}` +
@@ -1182,7 +1184,7 @@
           `<div class="seg seg-sm wcheck" role="group" aria-label="Проверка черт"><span class="muted small">Проверка:</span>` +
           Object.keys(WCHECK).map(id => `<button type="button" class="seg-btn" data-wcheck="${id}" aria-pressed="${id === ck}">${WCHECK[id].t}</button>`).join("") + `</div>`;
         const cell = wrap.querySelector("[data-pc]");
-        const size = Math.min(280, Math.max(200, box.clientWidth - 8 || 260));
+        const size = Math.min(280, Math.max(200, box.clientWidth - 8 || 260), Math.max(170, innerHeight - 150));  // на повёрнутом телефоне — по высоте экрана
         cell.style.width = cell.style.height = size + "px";
         let data = null;
         const wr = window.HanziWriter.create(cell, c, {
@@ -1190,7 +1192,7 @@
           strokeColor: cssv("--ink"), outlineColor: cssv("--rule"), drawingColor: cssv("--pen"), highlightColor: cssv("--seal"),
           drawingWidth: 26, showHintAfterMisses: 3, highlightOnComplete: true, leniency: chk.leniency,
           charDataLoader: (ch, ok, fail) => charData(ch, d => { data = d; ok(d); }, fail),
-          onLoadCharDataError: () => { cell.textContent = "нет данных о чертах"; k++; setTimeout(next, 600); }
+          onLoadCharDataError: () => { cell.textContent = "нет данных о чертах"; k++; timer = setTimeout(next, 600); }
         });
         cur = wr;
         wr.quiz({
@@ -1199,16 +1201,17 @@
             if (chk.own && data && strokeOk(s.drawnPath && s.drawnPath.points, data.medians, s.strokeNum)) { wr.skipQuizStroke(); return; }
             mistakes++; if (s.mistakesOnStroke === 3) hints++;
           },
-          onComplete: () => { k++; setTimeout(next, 700); }
+          onComplete: () => { k++; timer = setTimeout(next, 700); }
         });
       };
       let cur = null;
-      // смена строгости: начать текущий иероглиф заново
+      // смена строгости: начать текущий иероглиф заново, а если всё уже написано — всё слово с начала
       wrap.addEventListener("click", e => {
         const b = e.target.closest("[data-wcheck]");
         if (!b) return;
         store.set("writeCheck", b.dataset.wcheck);
         if (cur) cur.cancelQuiz();
+        if (k >= chars.length) { k = 0; mistakes = 0; hints = 0; if (opt.onRestart) opt.onRestart(); }
         next();
       });
       next();
@@ -1230,7 +1233,17 @@
   window.addEventListener("popstate", route);
   // ================= телефон: шапка с поиском и шторка с разделами =================
   const topEl = $(".top"), side = $("#side"), menuBtn = $("#menuBtn"), navBackdrop = $("#navBackdrop");
-  const mobile = matchMedia("(max-width: 900px)");
+  const mobile = matchMedia("(max-width: 900px), (max-height: 520px) and (orientation: landscape) and (pointer: coarse)");
+  // повёрнутый телефон: экран низкий, поэтому шапка прячется при прокрутке вниз и появляется при прокрутке вверх
+  const landscape = matchMedia("(max-height: 520px) and (orientation: landscape) and (pointer: coarse)");
+  let lastY = scrollY;
+  window.addEventListener("scroll", () => {
+    const y = scrollY, dy = y - lastY;
+    if (!landscape.matches || topEl.classList.contains("search-open")) { topEl.classList.remove("top-hide"); lastY = y; return; }
+    if (y < 60 || dy < -6) topEl.classList.remove("top-hide");
+    else if (dy > 6) topEl.classList.add("top-hide");
+    if (Math.abs(dy) > 6) lastY = y;
+  }, { passive: true });
   const navOpen = () => document.documentElement.classList.contains("nav-open");
   function openNav() {
     if (!mobile.matches) return;
@@ -1289,9 +1302,12 @@
       store.set("radMode", t.dataset.radMode); render();
     } else if (t.dataset.practice) {
       const box = $("#strokes");
-      if (box) practice(t.dataset.practice, box, { outline: true }).then(r => {
+      const clearDone = () => box.querySelectorAll(".practice-done").forEach(x => x.remove());
+      // onDone срабатывает после каждого прохода — и после перезапуска со сменой строгости
+      if (box) practice(t.dataset.practice, box, { outline: true, onRestart: clearDone, onDone: r => {
+        clearDone();
         box.insertAdjacentHTML("beforeend", `<p class="practice-done">Готово! Ошибок: ${r.mistakes}${r.hints ? `, подсказок: ${r.hints}` : ""}.</p>`);
-      });
+      } });
     } else if (t.hasAttribute("data-close")) {
       clearHash();
     } else if (t.dataset.say) say(t.dataset.say, t.dataset.py, t);

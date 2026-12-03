@@ -28,7 +28,7 @@
     { id: "type", mode: "type", skill: "ton", t: "Пиньинь с клавиатуры", d: "Напиши, как читается слово, вместе с тонами: знаками (nǐhǎo) или цифрой после каждого слога (ni3hao3)." },
     { id: "write", mode: "write", skill: "wri", t: "Прописи", d: "Пишешь иероглифы мышью, пером планшета или пальцем — каждая черта проверяется.", rad: true },
     { id: "build", mode: "build", t: "Собери фразу", d: "Составь китайское предложение из слов по переводу." },
-    { id: "hsk", mode: "hsk", t: "Пробный тест HSK 1", d: "40 заданий на аудирование и чтение, 200 баллов, зачёт от 120." }
+    { id: "hsk", mode: "hsk", t: "Пробный тест HSK 1", d: "Настоящие варианты экзамена: 40 заданий с картинками и записью, таймер, 200 баллов, зачёт от 120." }
   ];
   const GRADES = [
     { g: 1, t: "Снова", d: "не вспомнил" },
@@ -54,7 +54,7 @@
     ["sets", "tests"].forEach(k => { if (!Array.isArray(db[k])) db[k] = []; });
   }
   function save() { Z.store.set("srs", db); if (YD.token()) YD.later(); }
-  const OPT_DEF = { deck: "hsk1", ex: "flash-rec", size: 20, order: "srs", newPerDay: 10, autoplay: true, outline: "auto", tab: "train" };
+  const OPT_DEF = { deck: "hsk1", ex: "flash-rec", size: 20, order: "srs", newPerDay: 10, autoplay: true, outline: "auto", tab: "train", hskVar: "", hskStrict: "false" };
   const opt = k => (k in db.opt ? db.opt[k] : OPT_DEF[k]);
   function setOpt(k, v) { db.opt[k] = v; save(); }
 
@@ -227,6 +227,7 @@
   function mount(el) {
     root = el;
     if (S && S.after) { const f = S.after; S.after = null; f(); }
+    if (S && S.exam) window.ZEXAM.mount(root);
     if (S && !S.hsk && !S.build && !S.done && S.mode === "write") runWrite();
   }
   function redraw() {
@@ -330,7 +331,7 @@
         const ds = deckStats(d, x.skill);
         meta = ds.total ? `${ds.due ? `<b>${ds.due}</b> пора повторить · ` : ""}${ds.lv[0]} ${Z.plural(ds.lv[0], "новое", "новых", "новых")}` : "нет подходящих слов";
       } else if (x.mode === "build") meta = `${sentencePool(d).length} ${Z.plural(sentencePool(d).length, "фраза", "фразы", "фраз")}`;
-      else if (x.mode === "hsk") { const b = db.tests.length ? Math.max(...db.tests.map(t => t.score)) : null; meta = b === null ? "ещё не проходил" : `лучший результат ${b}`; }
+      else if (x.mode === "hsk") { const done = new Set(db.tests.map(t => t.v).filter(Boolean)); meta = `${examList().length} ${Z.plural(examList().length, "вариант", "варианта", "вариантов")}${done.size ? ` · пройдено ${done.size}` : ""}`; }
       return `<button type="button" class="ex${x.id === e.id ? " on" : ""}" data-tr-ex="${x.id}" aria-pressed="${x.id === e.id}">` +
         `<span class="ex-t">${esc(x.t)}</span><span class="ex-d">${pyText(x.d)}</span><span class="ex-m">${meta}</span></button>`;
     }).join("") + `</div></section>`;
@@ -340,6 +341,7 @@
     }
     const sel = (k, label, opts) => `<label class="sel">${label}<select data-tr-opt="${k}">${opts.map(([v, t]) =>
       `<option value="${v}"${String(opt(k)) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+    if (e.mode === "hsk") html += examPickHTML();
     if (e.mode !== "hsk") {
       html += `<section class="tr-step"><h2 class="tr-h">Настройки</h2><div class="tr-opts">` +
         sel("size", "Карточек за раз", [[10, "10"], [20, "20"], [30, "30"], [50, "50"]]) +
@@ -391,8 +393,8 @@
   }
   function testsHTML() {
     if (!db.tests.length) return "";
-    return `<h2 class="tr-h" style="margin-top:22px">Пробные тесты HSK 1</h2><div class="tbl-wrap"><table class="rtable"><thead><tr><th>Дата</th><th>Баллы</th><th>Аудирование</th><th>Чтение</th><th>Время</th></tr></thead><tbody>` +
-      db.tests.slice().reverse().slice(0, 20).map(t => `<tr><td>${new Date(t.t).toLocaleDateString("ru-RU")}</td><td><b>${t.score}</b> / 200 ${t.score >= 120 ? "· зачёт" : ""}</td><td>${t.li} / 100</td><td>${t.re} / 100</td><td>${Math.round(t.sec / 60)} мин</td></tr>`).join("") +
+    return `<h2 class="tr-h" style="margin-top:22px">Пробные тесты HSK 1</h2><div class="tbl-wrap"><table class="rtable"><thead><tr><th>Дата</th><th>Вариант</th><th>Баллы</th><th>Аудирование</th><th>Чтение</th><th>Время</th></tr></thead><tbody>` +
+      db.tests.slice().reverse().slice(0, 20).map(t => `<tr><td>${new Date(t.t).toLocaleDateString("ru-RU")}</td><td>${t.v ? esc(t.v) : "из словаря"}</td><td><b>${t.score}</b> / 200 ${t.score >= 120 ? "· зачёт" : ""}</td><td>${t.li} / 100</td><td>${t.re} / 100</td><td>${Math.round(t.sec / 60)} мин</td></tr>`).join("") +
       `</tbody></table></div>`;
   }
   // ---------- синхронизация через Яндекс Диск ----------
@@ -683,7 +685,7 @@
     let e = exById(opt("ex"));
     if (!exFits(e, d)) e = EX.find(x => exFits(x, d));
     Z.stopSound();
-    if (e.mode === "hsk") return startHsk();
+    if (e.mode === "hsk") return startExam();
     if (e.mode === "build") return startBuild(d);
     const q = planQueue(d, e);
     if (!q.length) return;
@@ -691,7 +693,7 @@
     beginCard();
     redraw(); toTop();
   }
-  function stop() { if (S && S.t0) logDay().sec += Math.round((Date.now() - S.t0) / 1000); S = null; save(); Z.stopSound(); Z.render(); toTop(); }
+  function stop() { if (S && S.exam && window.ZEXAM) window.ZEXAM.stop(); if (S && S.t0) logDay().sec += Math.round((Date.now() - S.t0) / 1000); S = null; save(); Z.stopSound(); Z.render(); toTop(); }
   const cur = () => S.q[S.i];
 
   // Записать ответ: в расписание идёт только первая попытка; ошибка — карточка вернётся в конце
@@ -728,6 +730,7 @@
 
   // ================= экран тренировки =================
   function sessionHTML() {
+    if (S.exam) return window.ZEXAM.html();
     if (S.hsk) return hskHTML();
     if (S.build) return buildHTML();
     if (S.done) return resultHTML();
@@ -1033,7 +1036,37 @@
     redraw();
   }
 
-  // ================= пробный тест HSK 1 =================
+  // ================= пробный тест HSK 1: настоящие варианты (js/exam.js) =================
+  const examList = () => (window.ZEXAM ? window.ZEXAM.tests() : []);
+  function examPickHTML() {
+    const list = examList(), cur = opt("hskVar") || (list[0] && list[0].id) || "rand";
+    const best = v => { const r = db.tests.filter(t => (t.v || "rand") === v); return r.length ? Math.max(...r.map(t => t.score)) : null; };
+    const card = (id, t, d) => {
+      const b = best(id);
+      return `<button type="button" class="deck x-var${id === cur ? " on" : ""}" data-tr-var="${esc(id)}" aria-pressed="${id === cur}">` +
+        `<span class="deck-t">${esc(t)}</span><span class="deck-n">${b === null ? d : `лучший ${b}${b >= 120 ? " ✓" : ""}`}</span></button>`;
+    };
+    return `<section class="tr-step"><h2 class="tr-h">Вариант</h2><div class="decks">` +
+      list.map(x => card(x.id, x.id === "H10000" ? "Образец H10000" : "Вариант " + x.id, "не пройден")).join("") +
+      card("rand", "Быстрый, из словаря", "без картинок") + `</div>` +
+      (cur === "rand" ? `<p class="tr-hint">Упрощённый тест из слов словаря: без картинок и диалогов, без таймера.</p>`
+        : `<label class="x-strict"><input type="checkbox" data-tr-strict${opt("hskStrict") === "true" ? " checked" : ""}> Как на экзамене: запись без паузы и перемотки</label>`) +
+      `<p class="tr-hint">Варианты — официальные пробные тесты HSK 1 (Hanban / Chinese Testing International), материалы с сайта <a href="https://studychinese.ru/hsk/1/" target="_blank" rel="noopener">studychinese.ru</a>.</p></section>`;
+  }
+  function startExam() {
+    const id = opt("hskVar") || (examList()[0] && examList()[0].id) || "rand";
+    const test = examList().find(x => x.id === id);
+    if (!test) return startHsk();
+    S = { exam: true };
+    window.ZEXAM.start(test, { strict: opt("hskStrict") === "true" }, {
+      redraw, toTop, plural: Z.plural, topOffset: () => (Z.topOffset ? Z.topOffset() : 0),
+      stop: () => { S = null; Z.render(); toTop(); },
+      saveTest: (rec, ok) => { db.tests.push(rec); const L = logDay(); L.n += 40; L.ok += ok; L.sec += rec.sec; save(); }
+    });
+    redraw(); toTop();
+  }
+
+  // ================= быстрый тест из словаря =================
   // 40 заданий: аудирование (20) и чтение (20), по 5 баллов; ответы проверяются в конце, как на экзамене.
   function startHsk() {
     const hsk = words().filter(it => it.lvl === 1);
@@ -1100,7 +1133,7 @@
     const label = o => typeof o === "string" ? esc(o) : (q.kind === "aud-ru" || q.kind === "hz-ru") ? `<span class="opt-ru">${esc(o.q)}</span>` : `<span class="hz opt-hz">${esc(o.h)}</span>`;
     const opts = q.opts.map((o, k) => `<button type="button" class="opt${pk === k ? " chosen" : ""}" data-tr-hsk-pick="${k}"><kbd>${k + 1}</kbd>${label(o)}</button>`).join("");
     const mins = Math.floor((Date.now() - S.t0) / 60000);
-    return `<div class="tr-session" data-mode="hsk"><p class="tr-kicker">Пробный тест HSK 1 · ${esc(q.part)}${mins ? ` · <span class="nw">идёт ${mins} мин</span>` : ""}</p>` +
+    return `<div class="tr-session" data-mode="hsk"><p class="tr-kicker">Быстрый тест из словаря · ${esc(q.part)}${mins ? ` · <span class="nw">идёт ${mins} мин</span>` : ""}</p>` +
       `<div class="tr-top"><button type="button" class="btn" data-tr-stop>✕ Выйти</button><div class="tr-progress"><i style="width:${S.picks.filter(p => p != null).length / n * 100}%"></i></div><span class="tr-count">${S.i + 1} / ${n}</span></div>` +
       `<div class="fcard">${body}</div><div class="opts${typeof q.opts[0] !== "string" && (q.kind === "aud-ru" || q.kind === "hz-ru") ? " opts-ru" : ""}${typeof q.opts[0] === "string" ? " opts-tf" : ""}">${opts}</div>` +
       `<div class="tr-actions btn-row"><button type="button" class="btn" data-tr-hsk-prev${S.i ? "" : " disabled"}>← Назад</button>` +
@@ -1143,7 +1176,7 @@
   // ================= события =================
   function inTrainer(el) { return root && root.contains(el); }
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-yd-copy],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set]");
+    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-yd-copy],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set],[data-tr-var]");
     if (!t || t.disabled) return;
     const d = t.dataset;
     if (d.trToggle) { toggleSet(d.trToggle, d.h, t); return; }
@@ -1154,6 +1187,7 @@
     }
     else if (d.trDeck) { setOpt("deck", d.trDeck); redraw(); }
     else if (d.trEx) { setOpt("ex", d.trEx); redraw(); }
+    else if (d.trVar) { setOpt("hskVar", d.trVar); redraw(); }
     else if ("trStart" in d) start();
     else if ("trStop" in d) { if (S && S.hsk && !S.finished && !confirm("Выйти из теста? Ответы не сохранятся.")) return; stop(); }
     else if ("trFlip" in d) { cur().state.flipped = true; if (auto()) play(cur().it); redraw(); }
@@ -1206,6 +1240,7 @@
       setOpt(k, k === "size" || k === "newPerDay" ? +v : v);
       redraw();
     } else if ("trCat" in t.dataset && t.value) { setOpt("deck", t.value); redraw(); }
+    else if ("trStrict" in t.dataset) setOpt("hskStrict", String(t.checked));
     else if ("trImport" in t.dataset && t.files && t.files[0]) importProgress(t.files[0]);
   });
   // перетащить файл прогресса на блок «Перенести прогресс»
@@ -1240,6 +1275,7 @@
     if (/input|textarea|select/i.test(tag)) return;
     const k = e.key;
     const click = sel => { const b = root.querySelector(sel); if (b && !b.disabled) { e.preventDefault(); b.click(); return true; } return false; };
+    if (S.exam) return;
     if (S.hsk && !S.finished) {
       if (/^[1-4]$/.test(k)) click(`[data-tr-hsk-pick="${+k - 1}"]`);
       else if (k === "ArrowRight" || k === "Enter") click("[data-tr-hsk-next]") || (k === "Enter" && click("[data-tr-hsk-finish]"));
@@ -1324,7 +1360,7 @@
     }
     for (const t of (Array.isArray(x.tests) ? x.tests : [])) {
       if (!t || !num(t.t, 0) || db.tests.some(z => z.t === t.t)) continue;
-      db.tests.push({ t: t.t, score: num(t.score, 0), li: num(t.li, 0), re: num(t.re, 0), sec: num(t.sec, 0) });
+      db.tests.push({ t: t.t, score: num(t.score, 0), li: num(t.li, 0), re: num(t.re, 0), sec: num(t.sec, 0), ...(typeof t.v === "string" && /^[\w-]{1,12}$/.test(t.v) ? { v: t.v } : {}) });
     }
     db.tests.sort((a, b) => a.t - b.t);
     return r;

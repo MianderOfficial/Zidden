@@ -424,6 +424,18 @@
     // тот же cloud-api, что и остальное. В одной папке помещается ~1000 символов, прогресс сжимается и режется на куски.
     // Файл progress.json всё равно загружается рядом — как копия, которую видно на Диске (загрузка из браузера работает).
     const DIR = "app:/sync", CH = 900;
+    let seen = "", seenSlot = "";  // версия копии на Диске, которую мы прочитали, и в каком она наборе папок
+    // У каждого устройства свои два набора папок (<устройство>a-000… и <устройство>b-000…). Пишем в свой набор,
+    // на который «оглавление» сейчас НЕ указывает. Так два устройства никогда не пишут в одни и те же папки,
+    // а целая копия на Диске не портится, даже если запись прервётся на середине.
+    function devId() { let d = st().dev; if (!d) { d = Math.random().toString(36).slice(2, 7); put({ dev: d }); } return d; }
+    // какая версия на Диске прямо сейчас (одно лёгкое чтение «оглавления»)
+    async function headVer() {
+      const r = await api(YD_API + "?path=" + encodeURIComponent(DIR) + "&limit=0&fields=custom_properties");
+      if (r.status === 404) return "";
+      if (!r.ok) throw new Error("прочитать оглавление: " + r.status);
+      return ((await r.json()).custom_properties || {}).v || "";
+    }
     async function gz(str) {
       if (!window.CompressionStream) return "r" + btoa(unescape(encodeURIComponent(str)));
       const buf = await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer();
@@ -451,12 +463,18 @@
       if (r.status === 404) { log("на Диске ещё нет прогресса"); return null; }
       if (!r.ok) throw new Error("прочитать прогресс: " + r.status);
       const j = await r.json(), m = j.custom_properties || {};
-      const n = +m.n, ver = m.v;
+      const n = +m.n, ver = m.v, slot = m.s || "c";
+      seen = ver || ""; seenSlot = slot;
       if (!n || !ver) { log("на Диске ещё нет прогресса"); return null; }
       const parts = {};
-      for (const it of ((j._embedded || {}).items || [])) { const p = it.custom_properties || {}; if (p.v === ver) parts[+p.i] = p.d; }
+      // папки "c000…" без пометки набора — копии от прошлой версии сайта
+      for (const it of ((j._embedded || {}).items || [])) { const p = it.custom_properties || {}; if (p.v === ver && it.name.startsWith(m.s ? slot + "-" : "c")) parts[+p.i] = p.d; }
       let str = "";
-      for (let k = 0; k < n; k++) { if (typeof parts[k] !== "string") throw new Error(`на Диске неполная копия (нет куска ${k + 1} из ${n}) — наверное, сейчас пишет другое устройство`); str += parts[k]; }
+      for (let k = 0; k < n; k++) {
+        // неполная копия (две записи столкнулись) — не застреваем: свой прогресс цел в браузере, просто перезапишем копию
+        if (typeof parts[k] !== "string") { log(`на Диске неполная копия (нет куска ${k + 1} из ${n}) — подождём и прочитаем ещё раз`); throw new Error("race"); }
+        str += parts[k];
+      }
       log(`прочитано с Диска: ${n} кусков, ${str.length} символов`);
       return JSON.parse(await gunzip(str));
     }
@@ -467,11 +485,16 @@
       if (st().sum === sum + ":" + data.length) { log("изменений нет — отправлять нечего"); return; }
       const n = Math.ceil(data.length / CH);
       await mkdir(DIR);
+      const dev = devId(), slot = seenSlot === dev + "a" ? dev + "b" : dev + "a";
       for (let k = 0; k < n; k++) {
-        const path = `${DIR}/c${String(k).padStart(3, "0")}`, props = { v: ver, i: String(k), d: data.slice(k * CH, (k + 1) * CH) };
+        const path = `${DIR}/${slot}-${String(k).padStart(3, "0")}`, props = { v: ver, i: String(k), d: data.slice(k * CH, (k + 1) * CH) };
         if (!(await patch(path, props))) { await mkdir(path); await patch(path, props); }
       }
-      await patch(DIR, { n: String(n), v: ver });  // «оглавление» пишем последним: пока его нет, читается старая копия
+      // Пока мы читали и писали, другое устройство могло успеть сохранить своё. Тогда не затираем его копию,
+      // а начинаем заново: прочитаем его версию, объединим и только потом запишем.
+      if ((await headVer()) !== seen) { log("пока писали, другое устройство сохранило свой прогресс — объединяем ещё раз"); throw new Error("race"); }
+      await patch(DIR, { n: String(n), v: ver, s: slot });  // «оглавление» пишем последним: пока его нет, читается старая копия
+      seen = ver; seenSlot = slot;
       log(`сохранено на Диск: ${n} кусков, ${data.length} символов`);
       put({ sum: sum + ":" + data.length });
       // копия файлом, чтобы её было видно на Диске; если не получится — не страшно
@@ -485,9 +508,18 @@
       busy = true; clearTimeout(timer); lastErr = "";
       log(`синхронизация (${why})…`);
       try {
-        const x = await pull();
-        if (x && x.v === 1 && typeof x.cards === "object") { const r = mergeProgress(x); log(`объединено: новых ${r.added}, обновлено ${r.newer}, без изменений ${r.same}`); Z.store.set("srs", db); }
-        await push();
+        for (let tries = 1; ; tries++) {
+          try {
+            seen = ""; seenSlot = "";
+            const x = await pull();
+            if (x && x.v === 1 && typeof x.cards === "object") { const r = mergeProgress(x); log(`объединено: новых ${r.added}, обновлено ${r.newer}, без изменений ${r.same}`); Z.store.set("srs", db); }
+            await push();
+            break;
+          } catch (e) {
+            if (e.message !== "race" || tries >= 4) throw e;
+            await new Promise(ok => setTimeout(ok, 1500 * tries + Math.random() * 1000));
+          }
+        }
         put({ at: Date.now() }); log("готово");
       } catch (e) {
         lastErr = e.message === "auth" ? "Вход устарел — войди через Яндекс ещё раз." : "Не удалось синхронизироваться с Яндекс Диском. Подробности — в журнале ниже.";

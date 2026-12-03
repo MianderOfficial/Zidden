@@ -148,12 +148,18 @@
       w.cats.forEach(c => it.cats.add(c));
     });
     ITEMS = [...map.values()];
-    ITEMS.forEach(it => { it.r = it.rs.join("; "); it.ex = it.ws.flatMap(w => w.ex || []); });
+    ITEMS.forEach(it => { it.r = it.rs.join("; "); it.q = hideZh(it.r); it.ex = it.ws.flatMap(w => w.ex || []); });
     Z.RADS.forEach(r => {
       if (!r.ch.length && !r.top) return;
-      ITEMS.push({ id: "k:" + r.n, kind: "k", h: r.r, p: r.p, syl: [r.p], py: r.p, r: r.m + (r.nm ? ` (${r.nm})` : ""), rad: r, ex: [], cats: new Set() });
+      ITEMS.push({ id: "k:" + r.n, kind: "k", h: r.r, p: r.p, syl: [r.p], py: r.p, r: r.m + (r.nm ? ` (${r.nm})` : ""), q: r.m, rad: r, ex: [], cats: new Set() });
     });
     ITEM = new Map(ITEMS.map(it => [it.id, it]));
+  }
+  // Подсказки из словаря вроде «кто? (谁的 — чей?)» или «здесь (= 这儿)» выдают ответ в тренажёре:
+  // в вопросах и вариантах убираем скобки с иероглифами. Полный перевод виден после ответа.
+  function hideZh(t) {
+    const out = t.replace(/\s*\([^()]*[\u3400-\u9fff][^()]*\)/g, "").replace(/\s+([;,])/g, "$1").trim();
+    return out && !/[\u3400-\u9fff]/.test(out) ? out : t.replace(/[\u3400-\u9fff…]+/g, "…");
   }
   const words = () => ITEMS.filter(it => it.kind === "w");
   function decks() {
@@ -751,7 +757,7 @@
   function flashHTML(c) {
     const it = c.it;
     let front;
-    if (S.sk === "prod") front = `<p class="fc-q-label">Как это по-китайски?</p><p class="fc-prompt">${esc(it.r)}</p><p class="muted small">${hzLen(it.h)} ${Z.plural(hzLen(it.h), "иероглиф", "иероглифа", "иероглифов")}</p>`;
+    if (S.sk === "prod") front = `<p class="fc-q-label">Как это по-китайски?</p><p class="fc-prompt">${esc(it.q)}</p><p class="muted small">${hzLen(it.h)} ${Z.plural(hzLen(it.h), "иероглиф", "иероглифа", "иероглифов")}</p>`;
     else front = `<p class="fc-q-label">${it.kind === "k" ? "Что значит этот ключ?" : "Что это и как читается?"}</p><div class="fc-hz hz">${esc(it.h)}</div>`;
     if (!c.state.flipped) {
       return `<div class="fcard">${front}</div><div class="tr-actions"><button type="button" class="btn-go" data-tr-flip data-focus>Показать ответ <kbd>пробел</kbd></button></div>`;
@@ -762,7 +768,7 @@
   }
   // --- выбор ответа ---
   function choiceOptions(it, sk) {
-    const pool = (S.d.items.length >= 8 ? S.d.items : ITEMS).filter(x => x.kind === it.kind && x.h !== it.h && x.r !== it.r);
+    const pool = (S.d.items.length >= 8 ? S.d.items : ITEMS).filter(x => x.kind === it.kind && x.h !== it.h && x.q !== it.q);
     let cand;
     if (sk === "rec") {
       const same = pool.filter(x => [...x.cats].some(c => it.cats.has(c)));
@@ -781,9 +787,9 @@
     const it = c.it, st0 = c.state, done = st0.picked != null;
     let q;
     if (S.sk === "rec") q = `<p class="fc-q-label">Выбери перевод</p><div class="fc-hz hz">${esc(it.h)}</div>${done ? `<div class="fc-py"><span class="py">${esc(it.py)}</span>${it.kind === "w" ? sayBtn(it) : ""}</div>` : ""}`;
-    else if (S.sk === "prod") q = `<p class="fc-q-label">Выбери слово</p><p class="fc-prompt">${esc(it.r)}</p>`;
+    else if (S.sk === "prod") q = `<p class="fc-q-label">Выбери слово</p><p class="fc-prompt">${esc(it.q)}</p>`;
     else q = `<p class="fc-q-label">Какое слово прозвучало?</p><button type="button" class="big-play" data-say="${esc(it.h)}" data-py="${esc(it.p)}" aria-label="Послушать ещё раз">${Z.ICON_SOUND}<span>Послушать ещё раз</span></button>`;
-    const label = x => S.sk === "rec" ? `<span class="opt-ru">${esc(x.r)}</span>` : `<span class="hz opt-hz">${esc(x.h)}</span>${done ? `<span class="py opt-py">${esc(x.py)}</span>` : ""}`;
+    const label = x => S.sk === "rec" ? `<span class="opt-ru">${esc(done ? x.r : x.q)}</span>` : `<span class="hz opt-hz">${esc(x.h)}</span>${done ? `<span class="py opt-py">${esc(x.py)}</span>` : ""}`;
     const opts = st0.opts.map((x, k) => {
       let cls = "opt";
       if (done) { if (x === it) cls += " right"; else if (k === st0.picked) cls += " wrong"; }
@@ -905,7 +911,7 @@
     const it = c.it, st0 = c.state;
     const outline = st0.outline != null ? st0.outline : (st0.outline = outlineFor(it));
     const prompt = it.kind === "k" ? `<p class="fc-prompt">ключ «${esc(it.rad.m)}»</p><p class="py">${esc(it.p)}${it.rad.nm ? ` · ${esc(it.rad.nm)}` : ""}</p>`
-      : `<p class="fc-prompt">${esc(it.r)}</p><div class="fc-py"><span class="py">${esc(it.py)}</span>${sayBtn(it)}</div>`;
+      : `<p class="fc-prompt">${esc(it.q)}</p><div class="fc-py"><span class="py">${esc(it.py)}</span>${sayBtn(it)}</div>`;
     let after = "";
     if (st0.res) {
       const r = st0.res;
@@ -1035,7 +1041,7 @@
     const used = new Set();
     const take = (pool, n, f) => pick(pool.filter(it => !used.has(it.id) && (!f || f(it))), n).map(it => { used.add(it.id); return it; });
     const opts4 = (it, pool, sameLen) => {
-      const p = pool.filter(x => x.h !== it.h && x.r !== it.r && (!sameLen || hzLen(x.h) === hzLen(it.h)));
+      const p = pool.filter(x => x.h !== it.h && x.q !== it.q && (!sameLen || hzLen(x.h) === hzLen(it.h)));
       const same = p.filter(x => [...x.cats].some(c => it.cats.has(c)));
       let c = pick(same, 3);
       if (c.length < 3) c = c.concat(pick(p.filter(x => !c.includes(x)), 3 - c.length));
@@ -1045,13 +1051,13 @@
     const posOf = it => new Set([...it.cats].map(c => Z.subInfo[c] && Z.subInfo[c].pos.id).filter(Boolean));
     const optsGap = (it, pool) => {
       const mine = posOf(it);
-      const p = pool.filter(x => x.h !== it.h && x.r !== it.r && hzLen(x.h) === hzLen(it.h));
+      const p = pool.filter(x => x.h !== it.h && x.q !== it.q && hzLen(x.h) === hzLen(it.h));
       const other = mine.size ? p.filter(x => { const ps = posOf(x); return ps.size && ![...ps].some(q => mine.has(q)); }) : p;
       let c = pick(other, 3);
       if (c.length < 3) c = c.concat(pick(p.filter(x => !c.includes(x)), 3 - c.length));
       return shuffle([it].concat(c));
     };
-    const tf = it => { const right = Math.random() < 0.5; const other = pick(hsk.filter(x => x.h !== it.h && x.r !== it.r), 1)[0]; return { right, shown: right ? it.r : other.r }; };
+    const tf = it => { const right = Math.random() < 0.5; const other = pick(hsk.filter(x => x.h !== it.h && x.q !== it.q), 1)[0]; return { right, shown: right ? it.q : other.q }; };
     const qs = [];
     take(aud, 5).forEach(it => { const t = tf(it); qs.push({ sec: "li", part: "Аудирование, часть 1", kind: "tf-aud", it, shown: t.shown, ans: t.right ? 0 : 1, opts: ["Верно", "Неверно"] }); });
     take(aud, 10).forEach(it => { const o = opts4(it, aud, true); qs.push({ sec: "li", part: "Аудирование, часть 2", kind: "aud-hz", it, opts: o, ans: o.indexOf(it) }); });
@@ -1091,7 +1097,7 @@
     else if (q.kind === "py-hz") body = `<p class="fc-q-label">Какими иероглифами пишется?</p><p class="fc-prompt py big-py">${esc(q.it.py)}</p>`;
     else if (q.kind === "gap") body = `<p class="fc-q-label">Какое слово пропущено?</p><p class="hz big-zh">${gapHTML(q.zh, q.it.h)}</p><p class="muted">${esc(q.ru)}</p>`;
     else body = `<p class="fc-q-label">Выбери перевод</p><div class="fc-hz hz">${esc(q.it.h)}</div>`;
-    const label = o => typeof o === "string" ? esc(o) : (q.kind === "aud-ru" || q.kind === "hz-ru") ? `<span class="opt-ru">${esc(o.r)}</span>` : `<span class="hz opt-hz">${esc(o.h)}</span>`;
+    const label = o => typeof o === "string" ? esc(o) : (q.kind === "aud-ru" || q.kind === "hz-ru") ? `<span class="opt-ru">${esc(o.q)}</span>` : `<span class="hz opt-hz">${esc(o.h)}</span>`;
     const opts = q.opts.map((o, k) => `<button type="button" class="opt${pk === k ? " chosen" : ""}" data-tr-hsk-pick="${k}"><kbd>${k + 1}</kbd>${label(o)}</button>`).join("");
     const mins = Math.floor((Date.now() - S.t0) / 60000);
     return `<div class="tr-session" data-mode="hsk"><p class="tr-kicker">Пробный тест HSK 1 · ${esc(q.part)}${mins ? ` · <span class="nw">идёт ${mins} мин</span>` : ""}</p>` +

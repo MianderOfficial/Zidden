@@ -823,7 +823,7 @@
     if (!entries.length && !isChar) { closeEntry(); return; }
     const hzLinks = [...h].length > 1 ? [...h].map(c => `<a href="${href(c)}" title="Иероглиф ${esc(c)}">${esc(c)}</a>`).join("") : esc(h);
     const groups = [...new Set(entries.flatMap(w => groupsOf.get(w) || []))];
-    let html = `<div class="sheet-bar"><button type="button" class="btn" data-close aria-label="Закрыть карточку">✕ Закрыть</button>` +
+    let html = `<div class="sheet-bar"><span class="sheet-nav"><button type="button" class="btn" data-close aria-label="Закрыть карточку">✕ Закрыть</button>${backBtn()}</span>` +
       `<span><button type="button" class="btn" data-say="${esc(h)}" data-py="${esc(entries[0] ? entries[0].p : (CH[h] || [[""]])[0][0])}"` +
       ` title="${ATTS.has(h) ? "Синтез речи: тоны взяты из словаря" : AST.has(h) ? "Собрано из записей носителя языка (слоги и части слова)" : "Запись носителя языка"}">${ICON_SOUND}Послушать</button></span></div>`;
     html += `<div class="e-head"><h1 class="e-hz" id="entry-title">${hzLinks}</h1></div>`;
@@ -907,7 +907,7 @@
     if (!r) { closeEntry(); return; }
     const forms = [r.r, ...r.v];
     const syl = sylInfo(r.p), canSay = AS.has(syl.base + syl.tone);
-    let html = `<div class="sheet-bar"><button type="button" class="btn" data-close aria-label="Закрыть ключ">✕ Закрыть</button>` +
+    let html = `<div class="sheet-bar"><span class="sheet-nav"><button type="button" class="btn" data-close aria-label="Закрыть ключ">✕ Закрыть</button>${backBtn()}</span>` +
       `<button type="button" class="btn" data-view="radicals" data-close>Все ключи</button></div>` +
       `<p class="e-kicker">Ключ № ${r.n} из 214</p>` +
       `<div class="e-head"><h1 class="e-hz" id="entry-title">${esc(r.r)}</h1>${r.v.length ? `<span class="rad-alt hz" title="Другие формы">${esc(r.v.join(" "))}</span>` : ""}</div>` +
@@ -935,7 +935,7 @@
   function openRule(id) {
     const r = ruleById.get(id);
     if (!r) { closeEntry(); return; }
-    sheet.innerHTML = `<div class="sheet-bar"><button type="button" class="btn" data-close aria-label="Закрыть правило">✕ Закрыть</button>` +
+    sheet.innerHTML = `<div class="sheet-bar"><span class="sheet-nav"><button type="button" class="btn" data-close aria-label="Закрыть правило">✕ Закрыть</button>${backBtn()}</span>` +
       `<button type="button" class="btn" data-goto-rule="${esc(r.id)}">Все правила</button></div>` +
       `<p class="e-kicker">Правило · ${esc(secTitle(r.sec))}</p>` + ruleHTML(r, { h1: true });
     if (sheet.hidden) lastFocus = document.activeElement;
@@ -1247,9 +1247,18 @@
   }
 
   // ================= события =================
-  let routed = null;
+  // Цепочка открытых подряд карточек (слово → иероглиф → ключ…), чтобы вернуться на шаг назад, не закрывая.
+  // Ссылки внутри карточки меняют #адрес, поэтому «Назад» — это history.back(), как кнопка браузера.
+  let routed = null, trail = [];
+  const isSheetHash = h => /^#(w|r|k)=/.test(h || "");
+  function backBtn() {
+    return trail.length ? `<button type="button" class="btn" data-back aria-label="Назад к предыдущей карточке">← Назад</button>` : "";
+  }
   function route() {
     if (location.hash === routed) return;
+    if (!isSheetHash(location.hash)) trail = [];
+    else if (trail.length && trail[trail.length - 1] === location.hash) trail.pop();
+    else if (isSheetHash(routed) && !sheet.hidden) { trail.push(routed); if (trail.length > 50) trail.shift(); }
     routed = location.hash;
     const m = /^#w=(.+)$/.exec(location.hash), r = /^#r=(.+)$/.exec(location.hash), k = /^#k=(\d+)$/.exec(location.hash);
     if (m) openEntry(decodeURIComponent(m[1]));
@@ -1314,6 +1323,7 @@
     route();
   }
   document.addEventListener("click", e => {
+    if (e.target.closest("[data-back]")) { history.back(); return; }
     const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-practice],[data-goto-cat],[data-goto-rule],[data-jump],[data-rad-mode]");
     if (!t) return;
     if (t.dataset.view) {

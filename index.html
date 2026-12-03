@@ -20,6 +20,15 @@
 <link rel="stylesheet" href="css/style.css">
 <meta name="theme-color" content="#e9edf4">
 <script>
+  // Вход через Яндекс: Яндекс возвращает на zidden.ru/#access_token=…. Забираем токен до запуска сайта
+  // и сразу стираем его из адреса, чтобы он не попал в историю браузера и в ссылки.
+  (function () { var h = location.hash;
+    if (h.indexOf("access_token=") < 0 && h.indexOf("error=") < 0) return;
+    var p = {}; h.slice(1).split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) p[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
+    try { sessionStorage.setItem("zidian.ydAuth", JSON.stringify(p)); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search); })();
+</script>
+<script>
   // тема ставится до отрисовки, чтобы страница не мигала белым
   (function () { var t = null; try { t = JSON.parse(localStorage.getItem("zidian.theme")); } catch (e) {}
     if (t !== "dark" && t !== "light") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";

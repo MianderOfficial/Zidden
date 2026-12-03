@@ -54,7 +54,7 @@
     ["sets", "tests"].forEach(k => { if (!Array.isArray(db[k])) db[k] = []; });
   }
   function save() { Z.store.set("srs", db); if (YD.token()) YD.later(); }
-  const OPT_DEF = { deck: "hsk1", ex: "flash-rec", size: 20, order: "srs", newPerDay: 10, autoplay: true, outline: "auto", tab: "train", hskVar: "", hskStrict: "false" };
+  const OPT_DEF = { deck: "hsk1", ex: "flash-rec", size: 20, order: "srs", newPerDay: 10, autoplay: true, outline: "auto", tab: "train", hskVar: "", hskStrict: "false", hskPy: "true" };
   const opt = k => (k in db.opt ? db.opt[k] : OPT_DEF[k]);
   function setOpt(k, v) { db.opt[k] = v; save(); }
 
@@ -394,7 +394,7 @@
   function testsHTML() {
     if (!db.tests.length) return "";
     return `<h2 class="tr-h" style="margin-top:22px">Пробные тесты HSK 1</h2><div class="tbl-wrap"><table class="rtable"><thead><tr><th>Дата</th><th>Вариант</th><th>Баллы</th><th>Аудирование</th><th>Чтение</th><th>Время</th></tr></thead><tbody>` +
-      db.tests.slice().reverse().slice(0, 20).map(t => `<tr><td>${new Date(t.t).toLocaleDateString("ru-RU")}</td><td>${t.v ? esc(t.v) : "из словаря"}</td><td><b>${t.score}</b> / 200 ${t.score >= 120 ? "· зачёт" : ""}</td><td>${t.li} / 100</td><td>${t.re} / 100</td><td>${Math.round(t.sec / 60)} мин</td></tr>`).join("") +
+      db.tests.slice().reverse().slice(0, 20).map(t => `<tr><td>${new Date(t.t).toLocaleDateString("ru-RU")}</td><td>${t.v === "mix" ? "случайный" : t.v ? esc(t.v) : "из словаря"}</td><td><b>${t.score}</b> / 200 ${t.score >= 120 ? "· зачёт" : ""}</td><td>${t.li} / 100</td><td>${t.re} / 100</td><td>${Math.round(t.sec / 60)} мин</td></tr>`).join("") +
       `</tbody></table></div>`;
   }
   // ---------- синхронизация через Яндекс Диск ----------
@@ -1047,6 +1047,7 @@
         `<span class="deck-t">${esc(t)}</span><span class="deck-n">${b === null ? d : `лучший ${b}${b >= 120 ? " ✓" : ""}`}</span></button>`;
     };
     return `<section class="tr-step"><h2 class="tr-h">Вариант</h2><div class="decks">` +
+      (list.length ? card("mix", "Случайный", "задания из разных вариантов") : "") +
       list.map(x => card(x.id, x.id === "H10000" ? "Образец H10000" : "Вариант " + x.id, "не пройден")).join("") +
       card("rand", "Быстрый, из словаря", "без картинок") + `</div>` +
       (cur === "rand" ? `<p class="tr-hint">Упрощённый тест из слов словаря: без картинок и диалогов, без таймера.</p>`
@@ -1055,11 +1056,11 @@
   }
   function startExam() {
     const id = opt("hskVar") || (examList()[0] && examList()[0].id) || "rand";
-    const test = examList().find(x => x.id === id);
-    if (!test) return startHsk();
+    if (id !== "mix" && !examList().some(x => x.id === id)) return startHsk();
     S = { exam: true };
-    window.ZEXAM.start(test, { strict: opt("hskStrict") === "true" }, {
+    window.ZEXAM.start(id, { strict: opt("hskStrict") === "true", py: opt("hskPy") !== "false" }, {
       redraw, toTop, plural: Z.plural, topOffset: () => (Z.topOffset ? Z.topOffset() : 0),
+      href: Z.href, hasWord: h => Z.byH.has(h), setPy: v => setOpt("hskPy", String(v)),
       stop: () => { S = null; Z.render(); toTop(); },
       saveTest: (rec, ok) => { db.tests.push(rec); const L = logDay(); L.n += 40; L.ok += ok; L.sec += rec.sec; save(); }
     });

@@ -911,6 +911,8 @@ button.set-chip { border: 0; cursor: pointer; font: inherit; font-size: 14px; }
 .pc-rad { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.05; }
 .pc-rad .hz { font: 22px/1.2 var(--hz); color: var(--seal); }
 .pc-rad small { font: 11px/1.1 var(--ui); color: var(--muted); max-width: 7em; text-align: center; }
-.pc-unk { color: var(--muted); }
+.pc-unk { color: var(--muted); display: inline-flex; flex-direction: column; align-items: center; gap: 2px; cursor: help; }
+.pc-unk .unk-box { width: 1.15em; height: 1.15em; font-size: 1.35rem; border: 1.5px dashed var(--muted); border-radius: 3px; box-sizing: border-box; }
+.pc-unk small { font: 11px/1.1 var(--ui); color: var(--muted); }
 .rad-others { margin-top: 10px; }
 .rad-note { margin: 10px 0 0; max-width: 62ch; }

@@ -5,7 +5,7 @@
 (function () {
   "use strict";
   const FILL = 180, READ = 17 * 60;   // секунды
-  const GAP = 1.2;                    // пауза между заданиями в случайном варианте, с
+  const GAP = 0.6;                    // пауза между заданиями в случайном варианте, с
   const PARTS = [
     { id: "l1", sec: "li", kind: "tf", t: "Аудирование · часть 1", d: "Каждая фраза звучит два раза. Подходит ли к ней картинка? Отметь ✓ или ✗." },
     { id: "l2", sec: "li", kind: "pic3", t: "Аудирование · часть 2", d: "Каждое предложение звучит два раза. Выбери картинку, которая к нему подходит." },
@@ -62,17 +62,34 @@
         src = id === "mix" ? pickOne(ids) : id;
         qs = testById(src).parts[p.id].qs.map(q => ({ src, q }));
       } else {
-        // задания из разных вариантов: 5 случайных из всех
-        const all = ids.flatMap(s => testById(s).parts[p.id].qs.map(q => ({ src: s, q })));
-        qs = shuffle(all).slice(0, 5);
-        src = pickOne(ids);   // откуда пример
+        // задания из разных вариантов: на каждое место — задание с тем же номером из случайного варианта
+        // (диктор называет номер задания, так он совпадёт с номером на экране)
+        const n0 = testById(ids[0]).parts[p.id].qs.length;
+        qs = [];
+        for (let k = 0; k < n0; k++) {
+          const s = pickOne(ids);
+          qs.push({ src: s, q: testById(s).parts[p.id].qs[k] });
+        }
+        src = pickOne(ids);   // откуда пример (и объяснение диктора к части)
       }
       parts[p.id] = { src, part: testById(src).parts[p.id], qs: qs.map(x => ({ ...x, num: ++n, p: p.id })) };
     }
     const items = PARTS.flatMap(p => parts[p.id].qs);
     // запись аудирования: целиком (настоящий вариант) или по заданиям из разных записей (случайный)
     let segs;
-    if (id === "mix") segs = items.filter(x => x.num <= 20 && x.q.t).map(x => ({ src: x.src, a: x.q.t[0], b: x.q.t[1], num: x.num }));
+    if (id === "mix") {
+      // приветствие → для каждой части объяснение диктора на китайском и пример → задания → «听力考试现在结束»
+      segs = [];
+      const add = (src, r, num) => { if (r) segs.push({ src, a: r[0], b: r[1], num: num || 0 }); };
+      const any = pickOne(ids);
+      add(any, testById(any).li && testById(any).li.open);
+      for (const p of PARTS.filter(p => p.sec === "li")) {
+        const P = parts[p.id], li = testById(P.src).li || {};
+        add(P.src, li[p.id]);
+        P.qs.forEach(x => { if (x.q.t) add(x.src, x.q.t, x.num); });
+      }
+      add(any, testById(any).li && testById(any).li.end);
+    }
     else segs = [{ src: id, a: 0, b: testById(id).dur }];
     let off = 0;
     segs.forEach(s => { s.off = off; off += s.b - s.a + (id === "mix" ? GAP : 0); });
@@ -104,7 +121,10 @@
     loadSeg(i, Math.min(s.b - s.a, v - s.off), play == null ? !audio.paused : play);
   }
   function playing() { return !audio.paused || E.gapTimer; }
-  function pauseAll() { audio.pause(); clearTimeout(E && E.gapTimer); if (E) E.gapTimer = null; }
+  function pauseAll() {
+    audio.pause(); clearTimeout(E && E.gapTimer);
+    if (E) { E.gapTimer = null; if (E.countTimer) { clearInterval(E.countTimer); E.countTimer = null; E.count = 0; } }
+  }
 
   // ---------- запуск ----------
   function start(id, opt, a) {
@@ -112,12 +132,26 @@
     pauseAll();
     const b = build(id);
     E = { id, ...b, strict: !!opt.strict, phase: "intro", picks: Array(40).fill(null), t0: 0, end: 0, follow: true, nowQ: 0, only: false,
-      py: opt.py !== false, seg: 0, gapTimer: null, fragEnd: null };
+      py: opt.py !== false && !opt.strict, seg: 0, gapTimer: null, fragEnd: null };
     loadSeg(0, 0, false);
   }
+  // Практика: запись включает сам пользователь кнопкой ▶. Экзамен: обратный отсчёт 5 секунд, потом запись идёт сама.
+  const COUNT = 5;
   function begin() {
     E.phase = "listen"; E.t0 = Date.now();
-    loadSeg(0, 0, true);
+    loadSeg(0, 0, false);
+    if (E.strict) {
+      E.count = COUNT;
+      E.countTimer = setInterval(() => {
+        if (!E) return;
+        E.count--;
+        const c = $("[data-x-countdown]");
+        if (E.count > 0) { if (c) c.querySelector("b").textContent = E.count; return; }
+        clearInterval(E.countTimer); E.countTimer = null; E.count = 0;
+        if (c) c.remove();
+        const p = audio.play(); if (p && p.catch) p.catch(() => {});
+      }, 1000);
+    } else E.waiting = true;
     api.redraw(); api.toTop();
   }
   function toFill() { pauseAll(); E.phase = "fill"; E.end = Date.now() + FILL * 1000; api.redraw(); }
@@ -146,8 +180,12 @@
       `<span class="x-phase">${E.phase === "listen" ? "Аудирование" : E.phase === "fill" ? "Проверь ответы" : "Чтение"}</span>` +
       `<span class="x-clock" data-x-clock>${clockText()}</span>` +
       `<span class="x-count" data-x-count>${n} / 40</span>` +
-      `<label class="x-pyt"><input type="checkbox" data-x-py${E.py ? " checked" : ""}> пиньинь</label></div>` +
-      (sec === "li" ? playerHTML() : "") + `</div>`;
+      (E.strict ? `<span class="x-pyt x-pyoff" title="В режиме экзамена пиньинь не показывается">пиньинь</span>`
+        : `<label class="x-pyt"><input type="checkbox" data-x-py${E.py ? " checked" : ""}> пиньинь</label>`) + `</div>` +
+      (sec === "li" ? playerHTML() : "") +
+      (E.phase === "listen" && E.count ? `<div class="x-countdown" data-x-countdown role="status">Запись начнётся через <b>${E.count}</b></div>` : "") +
+      (E.phase === "listen" && E.waiting ? `<div class="x-countdown x-wait" data-x-wait>Нажми <button type="button" class="x-pbtn" data-x-play aria-label="Слушать">▶</button>, когда будешь готов — запись начнётся с начала.</div>` : "") +
+      `</div>`;
     const body = PARTS.filter(p => p.sec === sec).map(p => partHTML(p, false)).join("");
     let foot;
     if (E.phase === "listen") foot = `<div class="x-foot"><p class="muted small">Когда запись закончится, будет 3 минуты, чтобы проверить ответы, потом начнётся чтение.</p><button type="button" class="btn-go" data-x-to-read>Перейти к чтению</button></div>`;
@@ -240,9 +278,9 @@
       `<li><b>3 минуты</b> — проверить ответы на аудирование.</li><li><b>Чтение</b> — 20 заданий, 17 минут.</li></ol>` +
       (mix ? `<p>Задания собраны из разных вариантов и перемешиваются заново каждый раз. Части с общими картинками или ответами берутся из одного варианта целиком.</p>` : "") +
       `<p>За каждый верный ответ — 5 баллов: до 100 за аудирование и до 100 за чтение. Зачёт — от <b>120 из 200</b>. Ответы проверяются в конце, там же разбор каждого задания с расшифровкой записи.</p>` +
-      `<p class="muted small">${E.strict ? "Режим как на экзамене: запись нельзя остановить или перемотать." : "Запись можно ставить на паузу и перематывать ползунком. Чтобы было как на экзамене, включи «без паузы и перемотки» перед началом."} Пиньинь над иероглифами можно скрыть галочкой в верхней строке.</p>` +
+      `<p class="muted small">${E.strict ? "Режим как на экзамене: после 5-секундного отсчёта запись пойдёт сама, остановить или перемотать её нельзя." : "Запись включаешь сам кнопкой ▶, когда будешь готов; её можно ставить на паузу и перематывать ползунком. Чтобы было как на экзамене, включи «без паузы и перемотки» перед началом."} ${E.strict ? "Пиньиня над иероглифами нет — как на экзамене по своим силам; в разборе после теста его можно включить." : "Пиньинь над иероглифами можно скрыть галочкой в верхней строке."}</p>` +
       `<p class="muted small">Надень наушники или включи звук.</p></div>` +
-      `<div class="btn-row tr-end"><button type="button" class="btn-go" data-x-begin data-focus>Начать аудирование</button><button type="button" class="btn" data-x-exit>Назад</button></div></div>`;
+      `<div class="btn-row tr-end"><button type="button" class="btn-go" data-x-begin data-focus>${E.strict ? "Начать аудирование" : "К заданиям"}</button><button type="button" class="btn" data-x-exit>Назад</button></div></div>`;
   }
   function resultHTML() {
     const { li, re, score, sec } = E.score, pass = score >= 120;
@@ -283,7 +321,7 @@
     const r = $("[data-x-range]");
     if (r && !r.matches(":active")) r.value = Math.round(vtime() * 10);
     const tm = $("[data-x-time]"); if (tm) tm.textContent = `${mmss(vtime())} / ${mmss(E.total)}`;
-    const pb = $("[data-x-play]");
+    const pb = $(".x-player [data-x-play]");
     if (pb) { const on = playing(); if (E.strict) pb.hidden = on; pb.textContent = on ? "❚❚" : "▶"; pb.setAttribute("aria-label", on ? "Пауза" : "Слушать"); }
     if (E.phase !== "listen" && E.phase !== "fill") return;
     const q = curQ();
@@ -316,7 +354,10 @@
     updPlayer();
   }
   audio.addEventListener("timeupdate", onTime);
-  audio.addEventListener("play", updPlayer);
+  audio.addEventListener("play", () => {
+    if (E && E.waiting) { E.waiting = false; const w = $("[data-x-wait]"); if (w) w.remove(); }
+    updPlayer();
+  });
   audio.addEventListener("pause", updPlayer);
   audio.addEventListener("ended", () => { if (E && E.phase === "listen" && E.seg + 1 >= E.segs.length) toFill(); });
 
@@ -387,7 +428,7 @@
     if (!E || !e.target.matches) return;
     if (e.target.matches("[data-x-follow]")) E.follow = e.target.checked;
     if (e.target.matches("[data-x-py]")) {
-      E.py = e.target.checked; api.setPy(E.py);
+      E.py = e.target.checked; if (!E.strict) api.setPy(E.py);
       const s = e.target.closest(".x-exam"); if (s) s.classList.toggle("x-nopy", !E.py);
     }
   });

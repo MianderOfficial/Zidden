@@ -1405,6 +1405,35 @@
   };
   if (window.ZTRAIN) window.ZTRAIN.init(window.ZIDIAN);
 
+  // ================= кнопки «наверх» и «в самый низ» на длинных страницах =================
+  // Работают для страницы или для открытой карточки (у неё своя прокрутка).
+  const jumpUp = $("#jumpUp"), jumpDown = $("#jumpDown");
+  function scroller() { return sheet.hidden ? null : sheet; }
+  function jumpState() {
+    const el = scroller();
+    const top = el ? el.scrollTop : scrollY, view = el ? el.clientHeight : innerHeight, full = el ? el.scrollHeight : document.documentElement.scrollHeight;
+    const long = full > view * 2.2;
+    jumpUp.hidden = !(long && top > view * 1.2);
+    jumpDown.hidden = !(long && full - top - view > view * 1.2);
+  }
+  let jumpRaf = 0;
+  const jumpLater = () => { if (!jumpRaf) jumpRaf = requestAnimationFrame(() => { jumpRaf = 0; jumpState(); }); };
+  window.addEventListener("scroll", jumpLater, { passive: true });
+  window.addEventListener("resize", jumpLater);
+  sheet.addEventListener("scroll", jumpLater, { passive: true });
+  new MutationObserver(jumpLater).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  function jumpTo(down) {
+    const el = scroller(), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const y = down ? (el ? el.scrollHeight : document.documentElement.scrollHeight) : 0;
+    const cur = el ? el.scrollTop : scrollY, view = el ? el.clientHeight : innerHeight;
+    // далеко — сразу, без плавной прокрутки (по длинному списку она тянется секундами)
+    (el || window).scrollTo({ top: y, behavior: reduce || Math.abs(y - cur) > view * 8 ? "auto" : "smooth" });
+    if (down) setTimeout(() => (el || window).scrollTo({ top: el ? el.scrollHeight : document.documentElement.scrollHeight }), 400);  // список мог дорисоваться
+  }
+  jumpUp.addEventListener("click", () => jumpTo(false));
+  jumpDown.addEventListener("click", () => jumpTo(true));
+  jumpState();
+
   // ================= тема: светлая / тёмная =================
   const themeBtn = $("#themeBtn"), themeMeta = document.querySelector('meta[name="theme-color"]');
   const sysDark = matchMedia("(prefers-color-scheme: dark)");

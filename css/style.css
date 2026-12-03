@@ -1015,3 +1015,17 @@ html[data-theme="dark"] .x-pic { mix-blend-mode: normal; background: #fff; borde
 .x-tag.bad { background: var(--seal-soft); color: var(--seal); }
 .x-script { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--edge); display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .x-frag { font-size: 14px; }
+.x-countdown { margin-top: 8px; padding: 10px 14px; border-radius: 10px; background: var(--pen-soft); color: var(--pen); font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.x-countdown b { font-size: 22px; font-variant-numeric: tabular-nums; min-width: 1ch; }
+
+/* кнопки «наверх» / «в самый низ» */
+.jump { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); z-index: 60; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.jump-btn { pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--edge); background: var(--card); color: var(--ink); cursor: pointer;
+  display: grid; place-items: center; box-shadow: 0 2px 10px rgba(var(--shade), .18); opacity: .92; }
+.jump-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .jump-btn:hover { opacity: 1; border-color: var(--pen); color: var(--pen); } }
+.jump-btn:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.jump-btn[hidden] { display: none; }
+@media print { .jump { display: none; } }
+html.nav-open .jump { display: none; }
+.x-pyoff { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--seal); cursor: not-allowed; opacity: .75; }

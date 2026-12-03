@@ -864,15 +864,41 @@
     if (r) return `<a class="pc" href="#k=${r.n}" title="Ключ: ${esc(r.m)}">${esc(p)}</a>`;
     return `<span class="pc">${esc(p)}</span>`;
   }
+  // Ключ у иероглифа один — по нему иероглиф ищут в словаре. А частей обычно несколько, и многие из них
+  // тоже входят в 214 ключей. Поэтому показываем состав вглубь: 蓝 = 艹 + 监, 监 = … + 皿 — до ключей.
+  function partNode(p) {
+    if (p === "？") return `<span class="pc pc-unk" title="Эту часть база иероглифов не разбирает">…</span>`;
+    const r = formRad.get(p);
+    if (r) return `<a class="pc pc-rad" href="#k=${r.n}" title="Ключ № ${r.n}: ${esc(r.m)}"><span class="hz">${esc(p)}</span><small>${esc(r.m.split(/[;(,]/)[0].trim())}</small></a>`;
+    return partLink(p);
+  }
   function charRadHTML(c) {
     const r = radByN.get(CHAR_RAD[c]);
-    const parts = (CHAR_PARTS[c] || []).filter(p => p !== "？");
-    if (!r && !parts.length) return "";
-    const form = r && [r.r, ...r.v].find(f => (CHAR_PARTS[c] || []).includes(f));
-    return `<section class="e-sec"><h2 class="e-sec-h">Ключ и состав</h2><div class="rad-line">` +
-      (r ? `<span class="muted small">Ключ</span>${radLink(r, form)}` : "") +
-      (parts.length > 1 ? `<span class="muted small">Состав</span><span class="combo parts-of">${parts.map(partLink).join(`<span class="op">+</span>`)}</span>` : "") +
-      `</div></section>`;
+    const top = CHAR_PARTS[c] || [];
+    if (!r && !top.length) return "";
+    const form = r && [r.r, ...r.v].find(f => top.includes(f));
+    // строки разбора: сам иероглиф, потом каждая составная часть, которая сама делится и не является ключом
+    const lines = [], seen = new Set([c]), inside = new Map();
+    const walk = (x, depth) => {
+      let ps = CHAR_PARTS[x] || [];
+      if (!ps.length || (depth && formRad.has(x))) return;
+      if (ps.length === 1) ps = ["？", ...ps];  // одна известная часть — значит, другую база не разобрала
+      if (ps.filter(p => p !== "？").length < 1) return;
+      lines.push(`<div class="combo parts-of${depth ? " sub" : ""}"><span class="pc pc-main hz">${esc(x)}</span><span class="op">=</span>${ps.map(partNode).join(`<span class="op">+</span>`)}</div>`);
+      for (const p of ps) {
+        const pr = formRad.get(p);
+        if (pr && !(r && pr.n === r.n)) inside.set(pr.n, [pr, p]);
+        if (!seen.has(p) && depth < 3) { seen.add(p); walk(p, depth + 1); }
+      }
+    };
+    walk(c, 0);
+    const others = [...inside.values()];
+    return `<section class="e-sec"><h2 class="e-sec-h">Ключ и состав</h2>` +
+      `<div class="rad-line">${r ? `<span class="muted small">Главный ключ</span>${radLink(r, form)}` : ""}</div>` +
+      (lines.length ? `<div class="rad-tree"><span class="muted small">Из чего состоит</span>${lines.join("")}</div>` : "") +
+      (others.length ? `<div class="rad-line rad-others"><span class="muted small">Другие ключи внутри</span>${others.map(([o, f]) => radLink(o, f)).join("")}</div>` : "") +
+      `<p class="muted small rad-note">Главный ключ у иероглифа всегда один — по нему иероглиф ищут в словаре. Остальные части тоже часто бывают ключами: они подписаны значением.</p>` +
+      `</section>`;
   }
   function openRadical(n) {
     const r = radByN.get(+n);

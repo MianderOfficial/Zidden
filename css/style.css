@@ -901,3 +901,16 @@ button.set-chip { border: 0; cursor: pointer; font: inherit; font-size: 14px; }
 .yd-log { margin-top: 12px; }
 .yd-log summary { cursor: pointer; color: var(--muted); font-size: 14px; }
 .yd-log pre { max-height: 220px; overflow: auto; font-size: 12px; line-height: 1.5; background: var(--card); border: 1px solid var(--rule); padding: 8px 10px; white-space: pre-wrap; margin: 8px 0; }
+
+/* разбор иероглифа по частям */
+.rad-tree { margin-top: 10px; }
+.rad-tree .combo { border-bottom: 0; padding: 3px 0; align-items: center; }
+.rad-tree .combo.sub { padding-left: 22px; }
+.rad-tree .combo.sub::before { content: "└"; color: var(--rule); margin-right: 2px; }
+.pc-main { font: 600 22px/1.2 var(--hz); color: var(--ink); padding: 0 4px; }
+.pc-rad { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.05; }
+.pc-rad .hz { font: 22px/1.2 var(--hz); color: var(--seal); }
+.pc-rad small { font: 11px/1.1 var(--ui); color: var(--muted); max-width: 7em; text-align: center; }
+.pc-unk { color: var(--muted); }
+.rad-others { margin-top: 10px; }
+.rad-note { margin: 10px 0 0; max-width: 62ch; }

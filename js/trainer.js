@@ -250,7 +250,11 @@
   function homeHTML() {
     const tab = opt("tab");
     const tabs = [["train", "Тренировка"], ["stats", "Прогресс"], ["sets", "Мои наборы"]];
-    let html = `<h1 class="page-title">Тренажёр</h1>` + summaryHTML() +
+    // напоминание о копии: прогресс уже заметный, а копию давно не сохраняли
+    const n = Object.keys(db.cards).length, lb = db.opt.lastBackup;
+    const remind = n >= 20 && tab !== "stats" && (!lb || Date.now() - lb > 14 * DAY)
+      ? `<p class="tr-hint bk-remind">${lb ? `Копию прогресса не сохраняли ${agoText(lb).replace(" назад", "")}.` : "Копию прогресса ещё не сохраняли."} Чтобы не потерять его и заниматься на других устройствах, загляни в <button type="button" class="lk-btn" data-tr-tab="stats" data-tr-bk>Прогресс → Перенести прогресс</button>.</p>` : "";
+    let html = `<h1 class="page-title">Тренажёр</h1>` + summaryHTML() + remind +
       `<div class="seg tr-tabs" role="tablist" aria-label="Разделы тренажёра">${tabs.map(([id, t]) =>
         `<button type="button" class="seg-btn" role="tab" aria-selected="${tab === id}" data-tr-tab="${id}">${t}</button>`).join("")}</div>`;
     if (tab === "stats") html += statsHTML();
@@ -385,11 +389,38 @@
       db.tests.slice().reverse().slice(0, 20).map(t => `<tr><td>${new Date(t.t).toLocaleDateString("ru-RU")}</td><td><b>${t.score}</b> / 200 ${t.score >= 120 ? "· зачёт" : ""}</td><td>${t.li} / 100</td><td>${t.re} / 100</td><td>${Math.round(t.sec / 60)} мин</td></tr>`).join("") +
       `</tbody></table></div>`;
   }
+  // ---------- перенос прогресса ----------
+  const BK_TYPE = "text/plain";  // .txt: файлы .json многие телефоны не дают отправить через «Поделиться»
+  function bkFile() {
+    return new File([JSON.stringify(db)], `zidden-progress-${dayKey()}.txt`, { type: BK_TYPE });
+  }
+  function canShareFile() {
+    try { return !!(navigator.canShare && navigator.share && navigator.canShare({ files: [new File(["{}"], "x.txt", { type: BK_TYPE })] })); }
+    catch (e) { return false; }
+  }
+  function agoText(t) {
+    const d = Math.floor((Date.now() - t) / DAY);
+    return d <= 0 ? "сегодня" : d === 1 ? "вчера" : `${d} ${Z.plural(d, "день", "дня", "дней")} назад`;
+  }
   function backupHTML() {
-    return `<section class="tr-backup"><h2 class="tr-h">Перенести прогресс</h2><p class="tr-hint">Прогресс хранится в этом браузере. Чтобы заниматься на другом компьютере или телефоне, сохрани его в файл и загрузи там.</p>` +
-      `<div class="btn-row"><button type="button" class="btn" data-tr-export>Сохранить в файл</button>` +
-      `<label class="btn">Загрузить из файла<input type="file" accept=".json,application/json" data-tr-import hidden></label>` +
-      `<button type="button" class="btn danger" data-tr-reset>Сбросить весь прогресс</button></div></section>`;
+    const n = Object.keys(db.cards).length, lb = db.opt.lastBackup, share = canShareFile();
+    const mouse = matchMedia("(pointer: fine)").matches;
+    const status = (n ? `В этом браузере прогресс по ${n} ${Z.plural(n, "слову", "словам", "словам")}.` : "В этом браузере прогресса пока нет.") +
+      " " + (lb ? `Последняя копия сохранена ${agoText(lb)}.` : (n ? "Копию ещё не сохраняли." : ""));
+    return `<section class="tr-backup" data-tr-drop><h2 class="tr-h">Перенести прогресс на другое устройство</h2>` +
+      `<p class="tr-hint">Прогресс хранится только в этом браузере и никуда не отправляется. Обновления сайта его не стирают, но он пропадёт, если очистить данные браузера, и его не видно на другом телефоне или компьютере. Поэтому его переносят файлом:</p>` +
+      `<ol class="bk-steps">` +
+        `<li><b>Здесь</b> нажми «${share ? "Отправить файл" : "Сохранить файл"}»${share ? " и выбери, куда: например, себе в «Избранное» в Telegram или на почту" : " — скачается файл прогресса. Перешли его себе любым удобным способом"}.</li>` +
+        `<li><b>На другом устройстве</b> скачай этот файл, открой Zidden → Тренажёр → Прогресс и нажми «Загрузить файл»${mouse ? " или просто перетащи файл сюда" : ""}.</li>` +
+        `<li>Прогресс <b>объединится</b>: по каждому слову останется более свежий результат, а наборы и тесты сложатся. Ничего не потеряется, поэтому переносить можно в обе стороны сколько угодно раз.</li>` +
+      `</ol>` +
+      `<p class="bk-status${n && (!lb || Date.now() - lb > 14 * DAY) ? " bk-old" : ""}">${status}</p>` +
+      `<div class="btn-row">` +
+        (share ? `<button type="button" class="btn-go" data-tr-share>Отправить файл</button>` : "") +
+        `<button type="button" class="${share ? "btn" : "btn-go"}" data-tr-export>Сохранить файл</button>` +
+        `<label class="btn">Загрузить файл<input type="file" accept=".txt,.json,text/plain,application/json" data-tr-import hidden></label>` +
+      `</div>` +
+      `<p class="tr-hint small">Начать заново: <button type="button" class="btn danger" data-tr-reset>Сбросить весь прогресс</button></p></section>`;
   }
 
   // ---------- наборы ----------
@@ -924,12 +955,15 @@
   // ================= события =================
   function inTrainer(el) { return root && root.contains(el); }
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-reset],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set]");
+    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set]");
     if (!t || t.disabled) return;
     const d = t.dataset;
     if (d.trToggle) { toggleSet(d.trToggle, d.h, t); return; }
     if (!inTrainer(t)) return;
-    if (d.trTab) { setOpt("tab", d.trTab); redraw(); }
+    if (d.trTab) {
+      setOpt("tab", d.trTab); redraw();
+      if ("trBk" in d) { const bk = root && root.querySelector(".tr-backup"); if (bk) bk.scrollIntoView({ block: "start" }); }  // из напоминания — сразу к переносу
+    }
     else if (d.trDeck) { setOpt("deck", d.trDeck); redraw(); }
     else if (d.trEx) { setOpt("ex", d.trEx); redraw(); }
     else if ("trStart" in d) start();
@@ -954,6 +988,7 @@
     else if ("trHskFinish" in d) hskFinish();
     else if ("trHskAgain" in d) startHsk();
     else if ("trExport" in d) exportProgress();
+    else if ("trShare" in d) shareProgress();
     else if ("trReset" in d) { if (confirm("Стереть весь прогресс тренажёра, наборы и результаты тестов? Это нельзя отменить — сначала можно сохранить его в файл.")) { db = fresh(); save(); redraw(); Z.render(); } }
     else if (d.trDel) { const s = db.sets.find(x => x.id === d.trDel); if (s && confirm(`Удалить набор «${s.name}»? Прогресс по словам останется.`)) { db.sets = db.sets.filter(x => x !== s); if (opt("deck") === "set:" + s.id) setOpt("deck", "hsk1"); save(); redraw(); } }
     else if (d.trRename) { const s = db.sets.find(x => x.id === d.trRename); const nm = s && prompt("Новое название набора", s.name); if (nm && nm.trim()) { s.name = nm.trim(); save(); redraw(); } }
@@ -980,6 +1015,20 @@
       redraw();
     } else if ("trCat" in t.dataset && t.value) { setOpt("deck", t.value); redraw(); }
     else if ("trImport" in t.dataset && t.files && t.files[0]) importProgress(t.files[0]);
+  });
+  // перетащить файл прогресса на блок «Перенести прогресс»
+  document.addEventListener("dragover", e => {
+    const z = e.target.closest && e.target.closest("[data-tr-drop]");
+    if (!z || !inTrainer(z)) return;
+    e.preventDefault(); z.classList.add("drop-on");
+  });
+  document.addEventListener("dragleave", e => { const z = e.target.closest && e.target.closest("[data-tr-drop]"); if (z && !z.contains(e.relatedTarget)) z.classList.remove("drop-on"); });
+  document.addEventListener("drop", e => {
+    const z = e.target.closest && e.target.closest("[data-tr-drop]");
+    if (!z || !inTrainer(z)) return;
+    e.preventDefault(); z.classList.remove("drop-on");
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) importProgress(f);
   });
   document.addEventListener("submit", e => {
     const f = e.target;
@@ -1026,24 +1075,81 @@
   });
 
   // ================= перенос прогресса =================
+  function markBackup() { db.opt.lastBackup = Date.now(); save(); redraw(); }
   function exportProgress() {
-    const blob = new Blob([JSON.stringify(db, null, 1)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `zidden-progress-${dayKey()}.json`;
+    const f = bkFile(), a = document.createElement("a");
+    a.href = URL.createObjectURL(f);
+    a.download = f.name;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    markBackup();
+  }
+  async function shareProgress() {
+    try {
+      await navigator.share({ files: [bkFile()], title: "Прогресс Zidden", text: "Файл прогресса Zidden. Открой zidden.ru → Тренажёр → Прогресс → «Загрузить файл»." });
+      markBackup();
+    } catch (e) {
+      if (e && e.name === "AbortError") return;  // передумал отправлять
+      exportProgress();                          // «Поделиться» не сработал — просто скачаем файл
+    }
+  }
+  // Объединение: по каждой карточке и навыку остаётся запись со свежим последним ответом.
+  // Все поля проверяются и приводятся к числам — файл мог быть изменён руками.
+  const num = (v, d) => (typeof v === "number" && isFinite(v) ? v : d);
+  function cleanCard(s) {
+    if (!s || typeof s !== "object" || !num(s.last, 0)) return null;
+    const h = Array.isArray(s.h) ? s.h.filter(x => Array.isArray(x) && num(x[0], 0) && [1, 2, 3, 4].includes(x[1])).map(x => [x[0], x[1]]) : [];
+    return { iv: Math.max(0, num(s.iv, 0)), ef: Math.min(3.2, Math.max(1.3, num(s.ef, 2.5))), reps: Math.max(0, Math.floor(num(s.reps, 0))),
+      lapses: Math.max(0, Math.floor(num(s.lapses, 0))), due: num(s.due, Date.now()), last: s.last, h: h.slice(-30) };
+  }
+  function mergeProgress(x) {
+    const r = { added: 0, newer: 0, same: 0 };
+    for (const [id, c] of Object.entries(x.cards || {})) {
+      if (!c || typeof c !== "object" || typeof id !== "string" || id.length > 200) continue;
+      for (const [sk, raw] of Object.entries(c)) {
+        if (!SKILLS[sk]) continue;
+        const s = cleanCard(raw);
+        if (!s) continue;
+        const mine = db.cards[id] || (db.cards[id] = {}), m = mine[sk];
+        if (!m) { mine[sk] = s; r.added++; continue; }
+        const h = [...(m.h || []), ...s.h].sort((a, b) => a[0] - b[0]).filter((v, k, a) => !k || v[0] !== a[k - 1][0]).slice(-30);
+        if (s.last > (m.last || 0)) { mine[sk] = Object.assign(s, { h }); r.newer++; }
+        else { m.h = h; r.same++; }
+      }
+    }
+    for (const [d, L] of Object.entries(x.log || {})) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !L || typeof L !== "object") continue;
+      const m = db.log[d] || (db.log[d] = { n: 0, ok: 0, nw: 0, sec: 0 });
+      // за один день на двух устройствах — берём большее, чтобы повторный перенос не удваивал счёт
+      for (const k of ["n", "ok", "nw", "sec"]) m[k] = Math.max(m[k] || 0, Math.max(0, num(L[k], 0)));
+    }
+    for (const st of (Array.isArray(x.sets) ? x.sets : [])) {
+      if (!st || typeof st.id !== "string" || !Array.isArray(st.ids)) continue;
+      const ids = st.ids.filter(v => typeof v === "string");
+      const m = db.sets.find(z => z.id === st.id);
+      if (m) m.ids = [...new Set([...m.ids, ...ids])];
+      else db.sets.push({ id: st.id, name: String(st.name || "Мой набор").slice(0, 80), ids });
+    }
+    for (const t of (Array.isArray(x.tests) ? x.tests : [])) {
+      if (!t || !num(t.t, 0) || db.tests.some(z => z.t === t.t)) continue;
+      db.tests.push({ t: t.t, score: num(t.score, 0), li: num(t.li, 0), re: num(t.re, 0), sec: num(t.sec, 0) });
+    }
+    db.tests.sort((a, b) => a.t - b.t);
+    return r;
   }
   function importProgress(file) {
+    if (file.size > 20e6) { alert("Файл слишком большой — это не файл прогресса Zidden."); return; }
     const r = new FileReader();
     r.onload = () => {
-      try {
-        const x = JSON.parse(r.result);
-        if (!x || x.v !== 1 || typeof x.cards !== "object") throw new Error("format");
-        const n = Object.keys(x.cards).length;
-        if (!confirm(`В файле прогресс по ${n} ${Z.plural(n, "карточке", "карточкам", "карточкам")}. Заменить им текущий прогресс в этом браузере?`)) return;
-        db = Object.assign(fresh(), x); save(); redraw(); Z.render();
-      } catch (err) { alert("Это не файл прогресса Zidden: не удалось его прочитать."); }
+      let x;
+      try { x = JSON.parse(r.result); if (!x || x.v !== 1 || typeof x.cards !== "object") throw new Error("format"); }
+      catch (err) { alert("Это не файл прогресса Zidden: не удалось его прочитать."); return; }
+      const res = mergeProgress(x);
+      save(); redraw(); Z.render();
+      const n = res.added + res.newer;
+      alert(n ? `Готово! Добавлено слов и навыков: ${res.added}, обновлено более свежими результатами: ${res.newer}.` +
+        (res.same ? ` Ещё ${res.same} здесь уже были не старее, их оставили как есть.` : "")
+        : "Всё из файла уже было в этом браузере — ничего нового.");
     };
     r.readAsText(file);
   }

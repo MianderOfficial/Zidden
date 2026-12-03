@@ -65,16 +65,21 @@
   function logDay() { const k = dayKey(); return db.log[k] || (db.log[k] = { n: 0, ok: 0, nw: 0, sec: 0 }); }
 
   // ================= интервальные повторения =================
-  // Упрощённый SM-2 (как в Anki): «Снова» — карточка возвращается через 10 минут и в этой же
-  // тренировке; иначе интервал растёт: 1 → 3 → 3×лёгкость… дней. Лёгкость меняют «Трудно» и «Легко».
+  // Упрощённый SM-2 (как в Anki). «Снова» — карточка вернётся через 10 минут, в этой же тренировке.
+  // Новая (или забытая) карточка: Трудно — через час, Хорошо — завтра, Легко — через 3 дня.
+  // Дальше интервал растёт от прошлого: Трудно ×1,2, Хорошо ×лёгкость (≈2,5), Легко ×лёгкость×1,3 —
+  // и всегда Трудно < Хорошо < Легко хотя бы на день.
+  const MIN10 = 10 / 1440, HOUR = 1 / 24;
   function st(id, sk) { const c = db.cards[id]; return c && c[sk] ? c[sk] : null; }
   function nextIv(s, g) {
-    if (g === 1) return 0;
+    if (g === 1) return MIN10;
     const reps = s ? s.reps : 0, iv = s ? s.iv : 0, ef = s ? s.ef : 2.5;
-    if (reps === 0) return { 2: 1, 3: 1, 4: 3 }[g];
-    if (reps === 1) return { 2: 2, 3: 3, 4: 6 }[g];
-    const k = { 2: 1.2, 3: ef, 4: ef * 1.3 }[g];
-    return Math.max(iv + 1, iv * k);
+    if (reps === 0) return { 2: HOUR, 3: 1, 4: 3 }[g];
+    const hard = Math.max(1, iv * 1.2);
+    if (g === 2) return hard;
+    const good = Math.max(hard + 1, iv * ef);
+    if (g === 3) return good;
+    return Math.max(good + 1, iv * ef * 1.3);
   }
   function grade(id, sk, g) {
     const now = Date.now();
@@ -86,7 +91,7 @@
     L.n++; if (g > 1) L.ok++;
     if (g === 1) {
       if (s.reps > 0) s.lapses++;
-      s.reps = 0; s.ef = Math.max(1.3, s.ef - 0.2); s.iv = 0; s.due = now + 10 * 60e3;
+      s.reps = 0; s.ef = Math.max(1.3, s.ef - 0.2); s.iv = 0; s.due = now + MIN10 * DAY;
     } else {
       let iv = nextIv(old, g);
       if (iv > 2) iv *= 0.95 + Math.random() * 0.1;
@@ -116,9 +121,10 @@
     if (days <= 0) return "10 мин";
     if (days < 1 / 24) return Math.max(1, Math.round(days * 1440)) + " мин";
     if (days < 0.96) return Math.round(days * 24) + " ч";
-    if (days < 30) { const d = Math.round(days); return `${d} ${Z.plural(d, "день", "дня", "дней")}`; }
+    // до трёх месяцев — в днях, чтобы соседние кнопки не показывали одно и то же
+    if (days < 90) { const d = Math.round(days); return `${d} ${Z.plural(d, "день", "дня", "дней")}`; }
     if (days < 365) { const m = Math.round(days / 30); return `${m} мес`; }
-    return (days / 365).toFixed(1).replace(".0", "") + " г";
+    return (days / 365).toFixed(1).replace(".0", "").replace(".", ",") + " г";
   }
   function fmtDue(s) {
     if (!s) return "";

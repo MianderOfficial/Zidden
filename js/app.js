@@ -949,7 +949,7 @@
     if (sheet.hidden) return;
     sheet.hidden = true; backdrop.hidden = true; sheet.innerHTML = "";
     document.body.style.overflow = "";
-    document.title = "Zidden 字典 — мой китайский словарь";
+    document.title = "Zidden — китайский словарь с тренажёром: HSK 1, иероглифы, произношение";
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
   }
 

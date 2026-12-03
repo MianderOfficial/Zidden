@@ -400,7 +400,12 @@
     const st = () => Z.store.get("ydisk", null) || {};
     const put = o => Z.store.set("ydisk", Object.assign(st(), o));
     const token = () => st().token || "";
-    const log = (...a) => console.info("[Zidden sync]", ...a);
+    // журнал синхронизации: последние 40 строк видны в блоке на сайте и в консоли
+    const log = (...a) => {
+      console.info("[Zidden sync]", ...a);
+      const line = new Date().toLocaleTimeString("ru-RU") + "  " + a.map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" ");
+      try { const L = JSON.parse(localStorage.getItem("zidian.ydlog") || "[]"); L.push(line); localStorage.setItem("zidian.ydlog", JSON.stringify(L.slice(-40))); } catch (e) {}
+    };
     function login() {
       if (!YD_CLIENT_ID) { alert("Синхронизация ещё не настроена."); return; }
       const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -414,33 +419,79 @@
       if (r.status === 401) { put({ token: "" }); throw new Error("auth"); }
       return r;
     }
+    // Скачивать файлы с Диска прямо из браузера нельзя: сервер скачивания Яндекса не отдаёт заголовок CORS.
+    // Поэтому прогресс хранится в метаданных (custom_properties) папок app:/sync/c000, c001… — их читает и пишет
+    // тот же cloud-api, что и остальное. В одной папке помещается ~1000 символов, прогресс сжимается и режется на куски.
+    // Файл progress.json всё равно загружается рядом — как копия, которую видно на Диске (загрузка из браузера работает).
+    const DIR = "app:/sync", CH = 900;
+    async function gz(str) {
+      if (!window.CompressionStream) return "r" + btoa(unescape(encodeURIComponent(str)));
+      const buf = await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer();
+      let bin = ""; new Uint8Array(buf).forEach(b => { bin += String.fromCharCode(b); });
+      return "z" + btoa(bin);
+    }
+    async function gunzip(s) {
+      if (s[0] === "r") return decodeURIComponent(escape(atob(s.slice(1))));
+      const bin = atob(s.slice(1)), u = new Uint8Array(bin.length);
+      for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k);
+      return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    }
+    async function mkdir(path) {
+      const r = await api(YD_API + "?path=" + encodeURIComponent(path), { method: "PUT" });
+      if (!r.ok && r.status !== 409) throw new Error(`создать папку ${path}: ${r.status}`);  // 409 — уже есть
+    }
+    async function patch(path, props) {
+      const r = await api(YD_API + "?path=" + encodeURIComponent(path) + "&fields=name", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ custom_properties: props }) });
+      if (r.status === 404) return false;
+      if (!r.ok) throw new Error(`записать ${path}: ${r.status}`);
+      return true;
+    }
     async function pull() {
-      const r = await api(YD_API + "/download?path=" + encodeURIComponent(YD_PATH));
-      if (r.status === 404) { log("на Диске ещё нет файла"); return null; }
-      if (!r.ok) throw new Error("download-link " + r.status);
-      const { href } = await r.json();
-      const f = await fetch(href);  // сама ссылка уже подписана — без заголовка Authorization
-      if (!f.ok) throw new Error("download " + f.status);
-      return JSON.parse(await f.text());
+      const r = await api(YD_API + "?path=" + encodeURIComponent(DIR) + "&limit=1000&fields=custom_properties,_embedded.items.name,_embedded.items.custom_properties");
+      if (r.status === 404) { log("на Диске ещё нет прогресса"); return null; }
+      if (!r.ok) throw new Error("прочитать прогресс: " + r.status);
+      const j = await r.json(), m = j.custom_properties || {};
+      const n = +m.n, ver = m.v;
+      if (!n || !ver) { log("на Диске ещё нет прогресса"); return null; }
+      const parts = {};
+      for (const it of ((j._embedded || {}).items || [])) { const p = it.custom_properties || {}; if (p.v === ver) parts[+p.i] = p.d; }
+      let str = "";
+      for (let k = 0; k < n; k++) { if (typeof parts[k] !== "string") throw new Error(`на Диске неполная копия (нет куска ${k + 1} из ${n}) — наверное, сейчас пишет другое устройство`); str += parts[k]; }
+      log(`прочитано с Диска: ${n} кусков, ${str.length} символов`);
+      return JSON.parse(await gunzip(str));
     }
     async function push() {
-      const r = await api(YD_API + "/upload?overwrite=true&path=" + encodeURIComponent(YD_PATH));
-      if (!r.ok) throw new Error("upload-link " + r.status);
-      const { href, method } = await r.json();
-      const u = await fetch(href, { method: method || "PUT", body: JSON.stringify(db) });
-      if (!u.ok && u.status !== 201 && u.status !== 202) throw new Error("upload " + u.status);
+      const data = await gz(JSON.stringify(db)), ver = Date.now().toString(36);
+      // ничего не поменялось с прошлой отправки — не гоняем десятки запросов зря
+      let sum = 0; for (let k = 0; k < data.length; k++) sum = (sum * 31 + data.charCodeAt(k)) | 0;
+      if (st().sum === sum + ":" + data.length) { log("изменений нет — отправлять нечего"); return; }
+      const n = Math.ceil(data.length / CH);
+      await mkdir(DIR);
+      for (let k = 0; k < n; k++) {
+        const path = `${DIR}/c${String(k).padStart(3, "0")}`, props = { v: ver, i: String(k), d: data.slice(k * CH, (k + 1) * CH) };
+        if (!(await patch(path, props))) { await mkdir(path); await patch(path, props); }
+      }
+      await patch(DIR, { n: String(n), v: ver });  // «оглавление» пишем последним: пока его нет, читается старая копия
+      log(`сохранено на Диск: ${n} кусков, ${data.length} символов`);
+      put({ sum: sum + ":" + data.length });
+      // копия файлом, чтобы её было видно на Диске; если не получится — не страшно
+      try {
+        const r = await api(YD_API + "/upload?overwrite=true&path=" + encodeURIComponent(YD_PATH));
+        if (r.ok) { const { href, method } = await r.json(); await fetch(href, { method: method || "PUT", body: JSON.stringify(db) }); }
+      } catch (e) { log("копия progress.json не загрузилась:", e.message); }
     }
     async function sync(why) {
       if (!token() || busy) return;
       busy = true; clearTimeout(timer); lastErr = "";
+      log(`синхронизация (${why})…`);
       try {
         const x = await pull();
-        if (x && x.v === 1 && typeof x.cards === "object") { const r = mergeProgress(x); log(why, "с Диска:", r); Z.store.set("srs", db); }
+        if (x && x.v === 1 && typeof x.cards === "object") { const r = mergeProgress(x); log(`объединено: новых ${r.added}, обновлено ${r.newer}, без изменений ${r.same}`); Z.store.set("srs", db); }
         await push();
-        put({ at: Date.now() }); log(why, "сохранено на Диск");
+        put({ at: Date.now() }); log("готово");
       } catch (e) {
-        lastErr = e.message === "auth" ? "Вход устарел — войди через Яндекс ещё раз." : "Не удалось связаться с Яндекс Диском. Попробуем позже.";
-        log(why, "ошибка:", e);
+        lastErr = e.message === "auth" ? "Вход устарел — войди через Яндекс ещё раз." : "Не удалось синхронизироваться с Яндекс Диском. Подробности — в журнале ниже.";
+        log("ОШИБКА:", e && e.name === "TypeError" ? `${e.message} (запрос не дошёл: сеть или CORS)` : (e && e.message) || e);
       } finally {
         busy = false;
         if (!S) redraw();  // обновить статус и числа, если открыт тренажёр (во время занятия не мешаем)
@@ -464,7 +515,8 @@
         else if (timer) sync("уходим со страницы");
       });
     }
-    return { token, login, logout, sync, later, start, busy: () => busy, err: () => lastErr, at: () => st().at || 0 };
+    const journal = () => { try { return JSON.parse(localStorage.getItem("zidian.ydlog") || "[]"); } catch (e) { return []; } };
+    return { token, login, logout, sync, later, start, journal, busy: () => busy, err: () => lastErr, at: () => st().at || 0 };
   })();
   function ydHTML() {
     if (!YD_CLIENT_ID) return "";
@@ -478,6 +530,8 @@
         : (err ? `<p class="bk-status bk-old">${esc(err)}</p>` : "") +
           `<p class="tr-hint">Войди через Яндекс — и прогресс будет сам сохраняться на твой Яндекс Диск и переноситься между телефоном и компьютером. Сайт получит доступ только к своей папке на Диске (Приложения → Zidden) и не видит остальные файлы. Сервера у сайта нет: прогресс лежит только у тебя на Диске.</p>` +
           `<div class="btn-row"><button type="button" class="btn-go" data-tr-yd-in>Войти через Яндекс</button></div>`) +
+      (YD.journal().length ? `<details class="yd-log"><summary>Журнал синхронизации</summary><pre>${esc(YD.journal().slice().reverse().join("\n"))}</pre>` +
+        `<button type="button" class="btn" data-tr-yd-copy>Скопировать журнал</button></details>` : "") +
       `</section>`;
   }
   function agoMin(t) {
@@ -1051,7 +1105,7 @@
   // ================= события =================
   function inTrainer(el) { return root && root.contains(el); }
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set]");
+    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-yd-copy],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set]");
     if (!t || t.disabled) return;
     const d = t.dataset;
     if (d.trToggle) { toggleSet(d.trToggle, d.h, t); return; }
@@ -1088,6 +1142,7 @@
     else if ("trYdIn" in d) YD.login();
     else if ("trYdOut" in d) { if (confirm("Отключить синхронизацию с Яндекс Диском? Прогресс в этом браузере и файл на Диске останутся.")) YD.logout(); }
     else if ("trYdSync" in d) { YD.sync("вручную"); redraw(); }
+    else if ("trYdCopy" in d) { const txt = YD.journal().join("\n"); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { t.textContent = "Скопировано"; }, () => prompt("Скопируй журнал:", txt)); }
     else if ("trReset" in d) { if (confirm("Стереть весь прогресс тренажёра, наборы и результаты тестов? Это нельзя отменить — сначала можно сохранить его в файл.")) { db = fresh(); save(); redraw(); Z.render(); } }
     else if (d.trDel) { const s = db.sets.find(x => x.id === d.trDel); if (s && confirm(`Удалить набор «${s.name}»? Прогресс по словам останется.`)) { db.sets = db.sets.filter(x => x !== s); if (opt("deck") === "set:" + s.id) setOpt("deck", "hsk1"); save(); redraw(); } }
     else if (d.trRename) { const s = db.sets.find(x => x.id === d.trRename); const nm = s && prompt("Новое название набора", s.name); if (nm && nm.trim()) { s.name = nm.trim(); save(); redraw(); } }

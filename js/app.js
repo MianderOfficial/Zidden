@@ -1213,17 +1213,11 @@
       box.appendChild(bar);
       const playBtn = bar.querySelector(".st-play"), count = bar.querySelector(".st-count");
       let k = 0, playing = false, timer = 0, run = 0, raf = 0;
-      // точка-«кончик кисти»: показывает, откуда и куда ведётся черта
-      all.forEach(st => {
-        const g = st.el.parentNode;
-        st.dot = mk("circle", { r: 58, class: "st-dot" }, g);
-        st.plen = st.el.getTotalLength();
-      });
       const set = (i, on) => {
         const st = all[i];
         st.el.style.transition = "none";
         st.el.style.strokeDashoffset = on ? 0 : st.len;
-        st.el.classList.remove("now"); st.dot.classList.remove("on");
+        st.el.classList.remove("now");
       };
       // плавная прорисовка черты: dir = 1 — пишем (от начала к концу), -1 — стираем обратно к началу
       const animate = (i, dir, slow, done) => {
@@ -1231,7 +1225,7 @@
         const st = all[i], dur = st.dur * (slow ? 1.8 : 1);
         let t0 = null;
         const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-        st.el.style.transition = "none"; st.el.classList.add("now"); st.dot.classList.add("on");
+        st.el.style.transition = "none"; st.el.classList.add("now");
         let el = 0;
         const frame = () => {
           // время копится по кадрам, и один кадр — не больше 50 мс: если телефон «задумался»
@@ -1241,10 +1235,8 @@
           t0 = now;
           const t = Math.min(1, el / dur), p = dir > 0 ? ease(t) : 1 - ease(t);
           st.el.style.strokeDashoffset = st.len * (1 - p);
-          const pt = st.el.getPointAtLength(Math.min(st.plen, p * st.len));
-          st.dot.setAttribute("cx", pt.x); st.dot.setAttribute("cy", pt.y);
           if (t < 1) raf = requestAnimationFrame(frame);
-          else { st.el.classList.remove("now"); st.dot.classList.remove("on"); if (dir < 0) st.el.style.strokeDashoffset = st.len; done(); }
+          else { st.el.classList.remove("now"); if (dir < 0) st.el.style.strokeDashoffset = st.len; done(); }
         };
         raf = requestAnimationFrame(frame);
       };

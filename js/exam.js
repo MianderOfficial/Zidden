@@ -18,6 +18,7 @@
   ];
   const SHARED = { l3: 1, r2: 1, r3: 1, r4: 1 };   // у этих частей общие варианты ответа — часть берётся из одного варианта целиком
   const LET = ["A", "B", "C", "D", "E", "F"];
+  const LOWQ = new Set(["H11004", "H11005"]);   // записаны с частотой 11 кГц — звук глухой
   let E = null, api = null, root = null, tick = null;
   const audio = new Audio();
   audio.preload = "metadata";
@@ -207,7 +208,7 @@
       (strict ? "" : `<button type="button" class="x-pbtn x-skip" data-x-seek="5" aria-label="Вперёд на 5 секунд">+5</button>`) +
       `<span class="x-time" data-x-time>${mmss(vtime())} / ${mmss(E.total)}</span>` +
       `<span class="x-now" data-x-now>${E.nowQ ? `звучит задание ${E.nowQ}` : ""}</span>` +
-      (strict ? "" : `<label class="x-follow"><input type="checkbox" data-x-follow${E.follow ? " checked" : ""}> листать за записью</label>`) +
+      `<label class="x-follow"><input type="checkbox" data-x-follow${E.follow ? " checked" : ""}> листать за записью</label>` +
       `</div>`;
   }
   // кнопки ответа: done — разбор (правильный зелёным, неверно выбранный красным)
@@ -325,6 +326,7 @@
       `<div class="fcard x-intro"><h2 class="tr-h">Как устроен тест</h2>` +
       `<ol class="x-steps"><li><b>Аудирование</b> — 20 заданий, запись идёт ${Math.round(E.total / 60)} минут, каждое задание звучит два раза.</li>` +
       `<li><b>3 минуты</b> — проверить ответы на аудирование.</li><li><b>Чтение</b> — 20 заданий, 17 минут.</li></ol>` +
+      (LOWQ.has(E.id) ? `<p class="x-lowq">У этого варианта запись глуховатая — так её записали изначально, лучшей версии нет. Слова разобрать можно, но слушать чуть труднее, чем в других вариантах.</p>` : "") +
       (mix ? `<p>Задания собраны из разных вариантов и перемешиваются заново каждый раз. Части с общими картинками или ответами берутся из одного варианта целиком.</p>` : "") +
       `<p>За каждый верный ответ — 5 баллов: до 100 за аудирование и до 100 за чтение. Зачёт — от <b>120 из 200</b>. Ответы проверяются в конце, там же разбор каждого задания с расшифровкой записи.</p>` +
       `<p class="muted small">${E.strict ? "Режим как на экзамене: после 5-секундного отсчёта запись пойдёт сама, остановить или перемотать её нельзя." : "Запись включаешь сам кнопкой ▶, когда будешь готов; её можно ставить на паузу и перематывать ползунком. Чтобы было как на экзамене, включи «без паузы и перемотки» перед началом."} ${E.strict ? "Пиньиня над иероглифами нет — как на экзамене по своим силам; в разборе после теста его можно включить." : "Пиньинь над иероглифами можно скрыть галочкой в верхней строке."}</p>` +
@@ -405,6 +407,8 @@
   audio.addEventListener("timeupdate", onTime);
   audio.addEventListener("play", () => {
     if (E && E.waiting) { E.waiting = false; const w = $("[data-x-wait]"); if (w) w.remove(); }
+    // запись включили раньше конца отсчёта — отсчёт больше не нужен
+    if (E && E.countTimer) { clearInterval(E.countTimer); E.countTimer = null; E.count = 0; const c = $("[data-x-countdown]"); if (c) c.remove(); }
     updPlayer();
   });
   audio.addEventListener("pause", updPlayer);
@@ -490,5 +494,5 @@
     if (playing()) pauseAll(); else audio.play().catch(() => {});
   });
 
-  window.ZEXAM = { start, html, mount, active: () => !!E, stop: stopAll, tests };
+  window.ZEXAM = { start, html, mount, active: () => !!E, stop: stopAll, tests, lowq: id => LOWQ.has(id) };
 })();

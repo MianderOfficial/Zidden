@@ -1117,11 +1117,11 @@
     const card = (id, t, d) => {
       const b = best(id);
       return `<button type="button" class="deck x-var${id === cur ? " on" : ""}" data-tr-var="${esc(id)}" aria-pressed="${id === cur}">` +
-        `<span class="deck-t">${esc(t)}</span><span class="deck-n">${b === null ? d : `лучший ${b}${b >= 120 ? " ✓" : ""}`}</span></button>`;
+        `<span class="deck-t">${esc(t)}</span><span class="deck-n">${b === null ? d : `лучший ${b}${b >= 120 ? " ✓" : ""}${window.ZEXAM && window.ZEXAM.lowq(id) ? " · запись глуховатая" : ""}`}</span></button>`;
     };
     return `<section class="tr-step"><h2 class="tr-h">Вариант</h2><div class="decks">` +
       (list.length ? card("mix", "Случайный", "задания из разных вариантов") : "") +
-      list.map(x => card(x.id, x.id === "H10000" ? "Образец H10000" : "Вариант " + x.id, "не пройден")).join("") +
+      list.map(x => card(x.id, x.id === "H10000" ? "Образец H10000" : "Вариант " + x.id, window.ZEXAM.lowq(x.id) ? "не пройден · запись глуховатая" : "не пройден")).join("") +
       card("rand", "Быстрый, из словаря", "без картинок") + `</div>` +
       (cur === "rand" ? `<p class="tr-hint">Упрощённый тест из слов словаря: без картинок и диалогов, без таймера.</p>`
         : `<label class="x-strict"><input type="checkbox" data-tr-strict${opt("hskStrict") === "true" ? " checked" : ""}> Как на экзамене: запись без паузы и перемотки</label>`) +

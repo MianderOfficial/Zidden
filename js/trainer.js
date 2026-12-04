@@ -7,7 +7,7 @@
   let root = null;         // <main>, куда рисуется тренажёр
   const DAY = 864e5;
 
-  window.ZTRAIN = { init, view, mount, dueCount, entryHTML, ruleCount: id => ruleSentences(id).length, startRule: id => startRuleBuild(id) };
+  window.ZTRAIN = { init, view, mount, dueCount, entryHTML, ruleCount: id => ruleTones(id).length || ruleSentences(id).length, ruleIsTone: id => ruleTones(id).length > 0, startRule: id => ruleTones(id).length ? startRuleTone(id) : startRuleBuild(id) };
 
   // ================= навыки и упражнения =================
   // Как «оценки» (scorefiles) в Pleco: у каждого навыка своё расписание повторений.
@@ -349,10 +349,11 @@
     if (e.mode === "hsk") html += examPickHTML();
     if (e.mode !== "hsk") {
       html += `<section class="tr-step"><h2 class="tr-h">Настройки</h2><div class="tr-opts">` +
-        sel("size", "Карточек за раз", [[10, "10"], [20, "20"], [30, "30"], [50, "50"]]) +
+        sel("size", /build/.test(e.mode) ? "Фраз за раз" : "Карточек за раз", [[10, "10"], [20, "20"], [30, "30"], [50, "50"]]) +
         (e.skill ? sel("order", "Какие карточки", [["srs", "по расписанию"], ["weak", "сначала слабые"], ["random", "все вперемешку"]]) +
           sel("newPerDay", "Новых в день", [[5, "5"], [10, "10"], [20, "20"], [50, "50"], [9999, "без ограничения"]]) : "") +
-        sel("autoplay", "Звук", [["true", "проигрывать сам"], ["false", "по кнопке"]]) +
+        // в «собери фразу» звука нет: целых фраз в записи нет, а склейка из слов звучит плохо
+        (/build/.test(e.mode) ? "" : sel("autoplay", "Звук", [["true", "проигрывать сам"], ["false", "по кнопке"]])) +
         (e.mode === "write" ? sel("outline", "Контур в прописях", [["auto", "для новых и забытых"], ["on", "всегда"], ["off", "никогда"]]) : "") +
         `</div></section>`;
     }
@@ -738,7 +739,7 @@
   function sessionHTML() {
     if (S.exam) return window.ZEXAM.html();
     if (S.hsk) return hskHTML();
-    if (S.build) return buildHTML();
+    if (S.build) return S.rt ? toneHTML() : buildHTML();
     if (S.done) return resultHTML();
     const c = cur(), total = S.q.length;
     const top = `<div class="tr-top"><button type="button" class="btn" data-tr-stop>✕ Завершить</button>` +
@@ -1027,42 +1028,117 @@
   }
   // ---------- фразы из правил: строки «ex: 中文 = перевод», таблицы с колонкой «Перевод», «中文 — «перевод»» ----------
   let RULE_SENT = null;
-  function ruleSentences(id) {
-    if (!RULE_SENT) {
-      RULE_SENT = [];
-      const CJ = /[\u4e00-\u9fff]/, clean = t => t.replace(/\*\*/g, "").trim();
-      const add = (r, zh, ru) => {
-        zh = clean(zh); ru = clean(ru);
-        if (!/[。？！]$/.test(zh) || /[×\/…]/.test(zh) || !ru) return;    // только целые предложения
-        const toks = segment(zh).filter(x => !x.p);
-        if (toks.length < 3 || toks.length > 10) return;
-        if (!RULE_SENT.some(x => x.zh === zh)) RULE_SENT.push({ zh, ru, rule: r });
-      };
-      (window.RULES || []).forEach(r => {
-        let head = null;
-        String(r.body || "").split("\n").forEach(line => {
-          let m;
-          if ((m = line.match(/^ex:\s*(.+?)\s*=\s*(.+)$/))) {
-            const zs = m[1].split(/\s*—\s*/), rs = m[2].split(/\s*—\s*/);
-            if (zs.length === rs.length) zs.forEach((z, k) => add(r, z, rs[k])); else add(r, zs[0], m[2]);
-            return;
+  // Фразы из правил для тренировки «собери фразу».
+  // Целые предложения (с 。？！) идут и в общее упражнение; короткие словосочетания из таблиц и примеров
+  // вида «有点儿贵 — дороговато» — только в тренировку отдельного правила, если предложений в нём мало.
+  let RULE_PHR = null;
+  function ruleScan() {
+    RULE_SENT = []; RULE_PHR = [];
+    const CJ = /[\u4e00-\u9fff]/, RU = /[А-Яа-яЁё]|\d+:\d\d/, clean = t => t.replace(/\*\*/g, "").trim();
+    const add = (r, zh, ru) => {
+      zh = clean(zh); ru = clean(ru);
+      if (!/[。？！]$/.test(zh)) return addP(r, zh, ru);
+      if (/[×\/…]/.test(zh) || !ru) return;    // только целые предложения
+      const toks = segment(zh).filter(x => !x.p);
+      if (toks.length < 3 || toks.length > 10) return;
+      if (!RULE_SENT.some(x => x.zh === zh)) RULE_SENT.push({ zh, ru, rule: r });
+    };
+    const addP = (r, zh, ru) => {
+      zh = clean(zh).replace(/[。！]$/, ""); ru = clean(ru).replace(/[.;,]$/, "");
+      if (!zh || !/^[\u4e00-\u9fff，？]+$/.test(zh) || !RU.test(ru)) return;
+      const toks = segment(zh).filter(x => !x.p);
+      if (toks.length < 2 || toks.length > 8) return;
+      if (!RULE_PHR.some(x => x.zh === zh && x.rule === r) && !RULE_SENT.some(x => x.zh === zh)) RULE_PHR.push({ zh, ru, rule: r });
+    };
+    (window.RULES || []).forEach(r => {
+      let head = null;
+      String(r.body || "").split("\n").forEach(line => {
+        let m;
+        if ((m = line.match(/^ex:\s*(.+?)\s*=\s*(.+)$/))) {
+          const zs = m[1].split(/\s*—\s*/), rs = m[2].split(/\s*—\s*/);
+          if (zs.length === rs.length) zs.forEach((z, k) => add(r, z, rs[k])); else add(r, zs[0], m[2]);
+          return;
+        }
+        if (line.startsWith("tone:")) return;
+        if (line.startsWith("|")) {
+          const cells = line.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+          if (!cells.some(c => CJ.test(c))) { head = cells; return; }
+          if (head && head.includes("Перевод")) {
+            const ti = head.indexOf("Перевод");
+            const zhs = cells.filter((c, i) => i !== ti && c !== "—" && CJ.test(c));
+            if (zhs.length === 1 && zhs[0].includes(" / ")) zhs[0].split(/\s*\/\s*/).forEach(z => add(r, z, cells[ti] || ""));
+            else add(r, zhs.join(""), cells[ti] || "");
+          } else {
+            cells.forEach(c => { const mm = c.match(/^([^А-Яа-яЁё]+[。？！])\s+([А-Яа-яЁё].+)$/); if (mm) add(r, mm[1], mm[2]); });
+            // строка «иероглифы | перевод или время»: первая клетка только из иероглифов
+            const zi = cells.findIndex(c => /^[\u4e00-\u9fff，？。 ]+$/.test(c)), ri = cells.findIndex((c, i) => i !== zi && RU.test(c) && !CJ.test(c));
+            if (zi >= 0 && ri >= 0) addP(r, cells[zi], cells[ri].split(/\s*[,(]\s*/)[0]);
           }
-          if (line.startsWith("|")) {
-            const cells = line.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
-            if (!cells.some(c => CJ.test(c))) { head = cells; return; }
-            if (head && head.includes("Перевод")) {
-              const ti = head.indexOf("Перевод");
-              add(r, cells.filter((c, i) => i !== ti && c !== "—" && CJ.test(c)).join(""), cells[ti] || "");
-            } else cells.forEach(c => { const mm = c.match(/^([^А-Яа-яЁё]+[。？！])\s+([А-Яа-яЁё].+)$/); if (mm) add(r, mm[1], mm[2]); });
-            return;
-          }
-          head = null;
-          const re = /([\u4e00-\u9fff][\u4e00-\u9fff，、0-9]*[。？！])\s*—\s*«([^»]+)»/g;
-          while ((m = re.exec(line))) add(r, m[1], m[2]);
-        });
+          cells.forEach(c => inlineP(r, c));
+          return;
+        }
+        head = null;
+        const re = /([\u4e00-\u9fff][\u4e00-\u9fff，、0-9]*[。？！])\s*—\s*«([^»]+)»/g;
+        while ((m = re.exec(line))) add(r, m[1], m[2]);
+        inlineP(r, line);
       });
+    });
+    function inlineP(r, line) {   // «好极了 — отлично», «两个人 — два человека»
+      const re = /(^|[^×\u4e00-\u9fff])([\u4e00-\u9fff]{2,}[？]?)\s+—\s+([^—;:]+?)(?=,\s|\.\s|;|\.$|$)/g;
+      let m;
+      while ((m = re.exec(line))) addP(r, m[2], m[3]);
     }
-    return id ? RULE_SENT.filter(x => x.rule.id === id) : RULE_SENT;
+  }
+  function ruleSentences(id) {
+    if (!RULE_SENT) ruleScan();
+    if (!id) return RULE_SENT;
+    const s = RULE_SENT.filter(x => x.rule.id === id);
+    return s.length >= 5 ? s : s.concat(RULE_PHR.filter(x => x.rule.id === id)).slice(0, Math.max(s.length, 12));
+  }
+  // ---------- правила тонов: «как это звучит на самом деле?» ----------
+  const TM = { a: "āáǎà", e: "ēéěè", i: "īíǐì", o: "ōóǒò", u: "ūúǔù", ü: "ǖǘǚǜ" };
+  const toneOf = ch => { for (const b in TM) { const k = TM[b].indexOf(ch); if (k >= 0) return [b, k + 1]; } return null; };
+  function ruleTones(id) {
+    const r = (window.RULES || []).find(x => x.id === id);
+    if (!r) return [];
+    return String(r.body || "").split("\n").map(l => l.match(/^tone:\s*(.+?)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*$/)).filter(Boolean)
+      .map(m => ({ hz: m[1], wr: m[2], sp: m[3], rule: r }));
+  }
+  function startRuleTone(id) {
+    const pool = ruleTones(id);
+    const qs = shuffle(pool.slice()).map(x => {
+      // третий вариант — изменившийся слог с другим тоном (не как пишется и не как звучит)
+      const w = [...x.wr], sp = [...x.sp];
+      const alt = sp.map((ch, i) => {
+        const a = toneOf(ch), b = toneOf(w[i] || "");
+        if (!a || !b || ch === w[i]) return ch;
+        const t = [4, 1, 3, 2].find(n => n !== a[1] && n !== b[1]);
+        return TM[a[0]][t - 1];
+      }).join("");
+      const opts = shuffle([...new Set([x.sp, x.wr, alt])]);
+      return Object.assign({}, x, { opts, pick: null });
+    });
+    S = { build: true, rt: true, rule: id, qs, i: 0, ok: 0, t0: Date.now(), e: exById("rbuild"), d: { t: pool[0].rule.title } };
+    redraw(); toTop();
+  }
+  function toneHTML() {
+    const top = (i, n) => `<div class="tr-top"><button type="button" class="btn" data-tr-stop>✕ Завершить</button><div class="tr-progress"><i style="width:${i / n * 100}%"></i></div><span class="tr-count">${Math.min(i + 1, n)} / ${n}</span></div>`;
+    if (S.i >= S.qs.length) {
+      return `<div class="tr-session tr-result"><h2 class="tr-h">Готово</h2><div class="tr-summary"><div class="tr-stat"><span class="v">${S.ok} / ${S.qs.length}</span><span class="t">верно</span></div></div>` +
+        `<div class="btn-row tr-end"><button type="button" class="btn-go" data-tr-build-again>Ещё раз</button><button type="button" class="btn" data-tr-stop data-focus>К тренажёру</button></div></div>`;
+    }
+    const q = S.qs[S.i], done = q.pick != null, ok = q.opts[q.pick] === q.sp;
+    const btns = q.opts.map((o, k) => {
+      const cls = done ? (o === q.sp ? " right" : k === q.pick ? " wrong" : "") : "";
+      return `<button type="button" class="opt${cls}" data-tr-rt-pick="${k}"${done ? " disabled" : ""}><kbd>${k + 1}</kbd><span class="py opt-tone">${esc(o)}</span></button>`;
+    }).join("");
+    const after = done
+      ? `<div class="tr-actions"><p class="verdict ${ok ? "ok" : "bad"}">${ok ? "Верно!" : "Не совсем."} Пишется <span class="py">${esc(q.wr)}</span>, а звучит <span class="py">${esc(q.sp)}</span>.</p>` +
+        `<p class="tr-hint">Правило: <a href="#r=${esc(q.rule.id)}">${esc(q.rule.title)}</a></p>` +
+        `<button type="button" class="btn-go" data-tr-build-next data-focus>Дальше <kbd>пробел</kbd></button></div>` : "";
+    return `<div class="tr-session" data-mode="rtone"><p class="tr-kicker">Как звучит · ${esc(S.d.t)}</p>${top(S.i, S.qs.length)}` +
+      `<div class="fcard"><p class="fc-q-label">Как это произносят на самом деле?</p><p class="fc-prompt hz big-zh">${esc(q.hz)}</p>` +
+      `<p class="muted small">В словаре пишется: <span class="py">${esc(q.wr)}</span></p></div><div class="opts opts-3">${btns}</div>${after}</div>`;
   }
   function startRuleBuild(id) {
     const pool = ruleSentences(id);
@@ -1262,7 +1338,7 @@
   }
   function inTrainer(el) { return root && root.contains(el); }
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-yd-copy],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set],[data-tr-var]");
+    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-rt-pick],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-yd-copy],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set],[data-tr-var]");
     if (!t || t.disabled) return;
     const d = t.dataset;
     if (d.trToggle) { toggleSet(d.trToggle, d.h, t); return; }
@@ -1289,7 +1365,8 @@
     else if (d.trUntile) { const q = S.qs[S.i]; q.sel.splice(+d.trUntile, 1); redraw(); }
     else if ("trBuildCheck" in d) buildCheck();
     else if ("trBuildNext" in d) { S.i++; redraw(); }
-    else if ("trBuildAgain" in d) { if (S.rb) startRuleBuild(S.rule); else { const dd = S.d; startBuild(dd); } }
+    else if (d.trRtPick != null && S.rt) { const q = S.qs[S.i]; if (q.pick == null) { q.pick = +d.trRtPick; const ok = q.opts[q.pick] === q.sp; if (ok) S.ok++; const L = logDay(); L.n++; if (ok) L.ok++; save(); redraw(); } }
+    else if ("trBuildAgain" in d) { if (S.rt) startRuleTone(S.rule); else if (S.rb) startRuleBuild(S.rule); else { const dd = S.d; startBuild(dd); } }
     else if (d.trHskPick) { S.picks[S.i] = +d.trHskPick; redraw(); }
     else if ("trHskPrev" in d) { S.i = Math.max(0, S.i - 1); redraw(); }
     else if ("trHskNext" in d) { S.i = Math.min(S.qs.length - 1, S.i + 1); redraw(); }
@@ -1369,6 +1446,7 @@
       return;
     }
     if (S.build) {
+      if (S.rt && /^[1-3]$/.test(k)) { click(`[data-tr-rt-pick="${+k - 1}"]`); return; }
       if (k === " " || k === "Enter") click("[data-tr-build-next]") || click("[data-tr-build-check]");
       else if (k === "Backspace") { const q = S.qs[S.i]; if (q && q.checked == null && q.sel.length) { e.preventDefault(); q.sel.pop(); redraw(); } }
       return;

@@ -1114,3 +1114,8 @@ html.nav-open .jump { display: none; }
 .x-key ruby { color: var(--pen); }
 .x-key rt { color: var(--muted); }
 .x-zhw { font-size: 1.08em; }
+
+.rule-train { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.opts-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 520px) { .opts-3 { grid-template-columns: 1fr; } }
+.opt-tone { font-size: 20px; margin: 0 auto; }

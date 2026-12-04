@@ -615,7 +615,12 @@
     const T = opt.h1 ? "h1" : "h3";
     return `<article class="rule" id="${opt.h1 ? "" : "r-" + esc(r.id)}">` +
       `<header class="rule-head"><${T} class="rule-title"${opt.h1 ? ' id="entry-title"' : ""}>${inline(r.title)}</${T}>${tags ? `<span class="tags">${tags}</span>` : ""}</header>` +
-      `<p class="rule-lead">${inline(r.lead)}</p><div class="rule-body">${ruleBodyHTML(r.body)}</div>${words}</article>`;
+      `<p class="rule-lead">${inline(r.lead)}</p><div class="rule-body">${ruleBodyHTML(r.body)}</div>${words}${opt.h1 ? "" : ruleTrainBtn(r)}</article>`;
+  }
+  // в списке правил — та же тренировка, что в карточке правила, компактной кнопкой
+  function ruleTrainBtn(r) {
+    const n = window.ZTRAIN && window.ZTRAIN.ruleCount ? window.ZTRAIN.ruleCount(r.id) : 0;
+    return n >= 2 ? `<div class="rule-train"><button type="button" class="btn" data-rule-train="${esc(r.id)}">Потренировать</button><span class="muted small">${window.ZTRAIN.ruleIsTone(r.id) ? `как звучат ${n} ${plural(n, "слово", "слова", "слов")}` : `собрать ${n} ${plural(n, "фразу", "фразы", "фраз")} из примеров`}</span></div>` : "";
   }
   const visibleRules = () => RULES.filter(r => !state.onlyMy || r.my);
   function viewRules() {
@@ -986,8 +991,9 @@
   // упражнение по правилу: собрать фразы из его примеров (тренажёр)
   function ruleTrainHTML(r) {
     const n = window.ZTRAIN && window.ZTRAIN.ruleCount ? window.ZTRAIN.ruleCount(r.id) : 0;
-    return n >= 2 ? `<section class="e-sec"><h2 class="e-sec-h">Потренировать</h2><p class="muted small">Собери по переводу ${n} ${plural(n, "фразу", "фразы", "фраз")} из примеров этого правила.</p>` +
-      `<button type="button" class="btn-go" data-rule-train="${esc(r.id)}">Собрать фразы</button></section>` : "";
+    const tone = n && window.ZTRAIN.ruleIsTone(r.id);
+    return n >= 2 ? `<section class="e-sec"><h2 class="e-sec-h">Потренировать</h2><p class="muted small">${tone ? `Угадай, как на самом деле звучат ${n} ${plural(n, "слово", "слова", "слов")} из этого правила.` : `Собери по переводу ${n} ${plural(n, "фразу", "фразы", "фраз")} из примеров этого правила.`}</p>` +
+      `<button type="button" class="btn-go" data-rule-train="${esc(r.id)}">${tone ? "Проверить себя" : "Собрать фразы"}</button></section>` : "";
   }
   function openRule(id) {
     const r = ruleById.get(id);

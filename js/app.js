@@ -1227,11 +1227,19 @@
       };
       // плавная прорисовка черты: dir = 1 — пишем (от начала к концу), -1 — стираем обратно к началу
       const animate = (i, dir, slow, done) => {
-        const st = all[i], dur = st.dur * (slow ? 1.8 : 1), t0 = performance.now();
+        // отсчёт — с первого кадра: если браузер занят (строит карточку), анимация не «проскакивает» целиком
+        const st = all[i], dur = st.dur * (slow ? 1.8 : 1);
+        let t0 = null;
         const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
         st.el.style.transition = "none"; st.el.classList.add("now"); st.dot.classList.add("on");
-        const frame = now => {
-          const t = Math.min(1, (now - t0) / dur), p = dir > 0 ? ease(t) : 1 - ease(t);
+        let el = 0;
+        const frame = () => {
+          // время копится по кадрам, и один кадр — не больше 50 мс: если телефон «задумался»
+          // (строит карточку, грузит звук), черта не проскакивает целиком, а продолжает с того же места
+          const now = performance.now();
+          if (t0 !== null) el += Math.min(50, now - t0);
+          t0 = now;
+          const t = Math.min(1, el / dur), p = dir > 0 ? ease(t) : 1 - ease(t);
           st.el.style.strokeDashoffset = st.len * (1 - p);
           const pt = st.el.getPointAtLength(Math.min(st.plen, p * st.len));
           st.dot.setAttribute("cx", pt.x); st.dot.setAttribute("cy", pt.y);
@@ -1632,9 +1640,11 @@
     cancelAnimationFrame(jumpAnim);
     const from = getY(), dist = Math.abs((down ? maxY() : 0) - from);
     if (reduce) { set(down ? maxY() : 0); return; }
-    const dur = Math.min(900, 380 + Math.sqrt(dist) * 3), t0 = performance.now();
+    const dur = Math.min(900, 380 + Math.sqrt(dist) * 3);
+    let t0 = null;
     const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
     const step = now => {
+      if (t0 === null) t0 = now;
       const k = Math.min(1, (now - t0) / dur), to = down ? maxY() : 0;  // список мог дорисоваться — цель пересчитывается
       set(from + (to - from) * ease(k));
       if (k < 1) jumpAnim = requestAnimationFrame(step);

@@ -306,11 +306,14 @@
       const g = gloss(q.word);
       t = `${esc(plain(q.word))}${g ? ` — ${esc(g)}` : ""}. ${a === "1" ? "Это и нарисовано, поэтому ✓." : "На картинке другое, поэтому ✗."}`;
     }
-    else if (p.id === "r2") t = `${q_(q.ru || "")} — к этому подходит картинка ${a}.`;
-    else if (p.id === "r3") t = `${q_(q.ru || "")} — ${a}: ${esc(plain(part.opts[L]))} ${part.optsRu ? q_(part.optsRu[L]) : ""}.`;
+    else if (p.id === "r2") t = `${q_((q.ru || "").replace(/[.]$/, ""))} — к этому подходит картинка ${a}.`;
+    else if (p.id === "r3") {
+      const zhA = plain(part.opts[L]).replace(/[。！？.!?]+$/, ""), ruA = part.optsRu ? part.optsRu[L].replace(/[.!?]+$/, "") : "";
+      t = `${q_(q.ru || "")} — ответ ${a}: ${esc(zhA)}${ruA ? ` («${esc(ruA)}»)` : ""}.`;
+    }
     else if (p.id === "r4") {
       const w = part.opts[L], g = gloss(w);
-      t = `Пропущено ${a} — ${esc(plain(w))}${g ? ` (${esc(g)})` : ""}: ${q_(q.ru || "")}.`;
+      t = `Пропущено ${a} — ${esc(plain(w))}${g ? ` (${esc(g)})` : ""}: ${q_((q.ru || "").replace(/[.]$/, ""))}.`;
     }
     return t ? `<p class="x-why"><b>Почему:</b> ${t}</p>` : "";
   }

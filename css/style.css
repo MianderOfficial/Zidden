@@ -1030,13 +1030,22 @@ html[data-theme="dark"] .x-pic { mix-blend-mode: normal; background: #fff; borde
 html.nav-open .jump { display: none; }
 .x-pyoff { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--seal); cursor: not-allowed; opacity: .75; }
 /* выбранный вариант в общем списке зачёркивается плавной линией */
-.x-opt, .x-ansl, .x-word { position: relative; transition: opacity .35s ease; }
-.x-opt::after, .x-ansl::after, .x-word::after { content: ""; position: absolute; left: 4%; right: 4%; top: 50%; height: 2.5px; border-radius: 2px; background: var(--seal);
+.x-opt, .x-ansl, .x-word { transition: opacity .35s ease; }
+.x-opt { position: relative; }
+/* линия только по самим иероглифам, а не по всей строке */
+.x-ansl .x-zh, .x-word .x-zh { position: relative; display: inline-block; }
+.x-opt::after, .x-ansl .x-zh::after, .x-word .x-zh::after { content: ""; position: absolute; left: -2px; right: -2px; top: 53%; height: 2.5px; border-radius: 2px; background: var(--seal);
   transform: scaleX(0); transform-origin: left center; transition: transform .45s cubic-bezier(.65, 0, .35, 1); pointer-events: none; }
-.x-opt::after { transform: rotate(-14deg) scaleX(0); }
+.x-nopy .x-ansl .x-zh::after, .x-nopy .x-word .x-zh::after { top: 42%; }
+.x-opt::after { left: 4%; right: 4%; top: 50%; transform: rotate(-14deg) scaleX(0); }
 .x-taken { opacity: .45; }
-.x-taken::after { transform: scaleX(1); }
+.x-taken .x-zh::after { transform: scaleX(1); }
 .x-opt.x-taken::after { transform: rotate(-14deg) scaleX(1); }
-@media (prefers-reduced-motion: reduce) { .x-opt::after, .x-ansl::after, .x-word::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .x-opt::after, .x-ansl .x-zh::after, .x-word .x-zh::after { transition: none; } }
 .x-why { margin: 8px 0 0; line-height: 1.55; font-size: 15px; }
 .x-why b { color: var(--pen); font-weight: 600; }
+/* слово-ссылка в разборе: при наведении подсвечивается целиком (видно, что 杯子 — одно слово) */
+.x-w { border-radius: 6px; padding: 0 2px; margin: 0 -1px; transition: background-color .15s, color .15s; -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) { .x-w:hover { background: var(--pen-soft); color: var(--pen); text-decoration-color: var(--pen); } .x-w:hover rt { color: var(--pen); } }
+.x-w:active { background: var(--pen-soft); color: var(--pen); }
+.x-w:focus-visible { outline: 2px solid var(--pen); outline-offset: 1px; }

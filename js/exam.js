@@ -18,6 +18,7 @@
   ];
   const SHARED = { l3: 1, r2: 1, r3: 1, r4: 1 };   // у этих частей общие варианты ответа — часть берётся из одного варианта целиком
   const LET = ["A", "B", "C", "D", "E", "F"];
+  const LISTEN_N = 20;   // HSK 1: задания 1–20 — аудирование, 21–40 — чтение
   const LOWQ = new Set(["H11004", "H11005"]);   // записаны с частотой 11 кГц — звук глухой
   let E = null, api = null, root = null, tick = null;
   const audio = new Audio();
@@ -34,7 +35,13 @@
   // ---------- текст с пиньинем ----------
   function zh(toks, o) {
     o = o || {};
-    return (toks || []).map(t => {
+    if (o.mark) {   // подряд идущие ключевые токены — одной подсветкой
+      const mk = keyIdx(toks, o.mark), o2 = Object.assign({}, o, { mark: null }); let h = "", run = [];
+      const flush = () => { if (run.length) h += `<mark class="x-key">${zh(run, o2)}</mark>`; run = []; };
+      (toks || []).forEach((t, i) => { if (mk.has(i)) run.push(t); else { flush(); h += zh([t], o2); } });
+      flush(); return h;
+    }
+    return (toks || []).map((t, i) => {
       if (typeof t === "string") return `<span class="x-pn">${esc(t)}</span>`;
       if (t && typeof t === "object" && !Array.isArray(t)) {   // пропуск
         const v = o.fill;
@@ -44,6 +51,27 @@
       const ruby = `<ruby>${esc(h)}<rt>${esc(p || "")}</rt></ruby>`;
       return o.links && api.hasWord(h) ? `<a class="x-w" href="${api.href(h)}">${ruby}</a>` : ruby;
     }).join("");
+  }
+  // индексы токенов, которые попадают в ключевые слова (для подсветки в разборе)
+  function keyIdx(toks, keys) {
+    const txt = [], own = [];
+    toks.forEach((t, i) => { const s = typeof t === "string" ? t : Array.isArray(t) ? t[0] : ""; for (const ch of s) { txt.push(ch); own.push(i); } });
+    const str = txt.join(""), hit = new Set();
+    for (const k of keys) {
+      if (!k) continue;
+      let at = str.indexOf(k);
+      while (at >= 0) { for (let c = at; c < at + [...k].length; c++) if (typeof toks[own[c]] !== "string") hit.add(own[c]); at = str.indexOf(k, at + 1); }
+    }
+    return hit;
+  }
+  // расшифровка в виде диалога: реплики «男：/女：/问：» — отдельными пузырями
+  const WHO = { "男": ["м", "Мужчина"], "女": ["ж", "Женщина"], "问": ["q", "Вопрос"] };
+  function dialog(ls, o) {
+    return `<div class="x-dlg">` + (ls || []).map(l => {
+      let who = null, toks = l;
+      if (typeof l[0] === "string") { const m = l[0].match(/^([男女问])[：:]\s*/); if (m) { who = WHO[m[1]]; const rest = l[0].slice(m[0].length); toks = (rest ? [rest] : []).concat(l.slice(1)); } }
+      return `<div class="x-say${who ? " x-say-" + who[0] : ""}">${who ? `<span class="x-who">${who[1]}</span>` : ""}<div class="x-bub x-zh">${zh(toks, o)}</div></div>`;
+    }).join("") + `</div>`;
   }
   const lines = (ls, o) => (ls || []).map(l => `<div class="x-ln">${zh(l, o)}</div>`).join("");
   function pic(src, name, alt) {
@@ -160,8 +188,10 @@
   function finish(auto) {
     pauseAll();
     const sec = E.t0 ? Math.round((Date.now() - E.t0) / 1000) : 0;
-    let li = 0, re = 0, ok = 0;
-    E.items.forEach((x, k) => { if (E.picks[k] === x.q.ans) { ok++; if (x.num <= 20) li += 5; else re += 5; } });
+    // как на экзамене: каждый раздел — 100 баллов, делённые поровну на его задания (HSK 1: 20 + 20 → по 5), итог — сумма, округление до целого
+    let liOk = 0, reOk = 0, liN = 0, reN = 0, ok = 0;
+    E.items.forEach((x, k) => { const r = E.picks[k] === x.q.ans; if (r) ok++; if (x.num <= LISTEN_N) { liN++; liOk += r; } else { reN++; reOk += r; } });
+    const li = liN ? Math.round(liOk * 100 / liN) : 0, re = reN ? Math.round(reOk * 100 / reN) : 0;
     E.phase = "done"; E.auto = !!auto; E.score = { li, re, score: li + re, sec };
     api.saveTest({ t: Date.now(), score: li + re, li, re, sec, v: E.id }, ok);
     api.redraw(); api.toTop();
@@ -282,7 +312,7 @@
       rev = `<div class="x-verdict">${ok ? `<span class="x-tag ok">верно</span>` : `<span class="x-tag bad">твой ответ: ${label(pick)}</span> <span class="x-tag ok">правильно: ${label(q.ans)}</span>`}` +
         (E.id === "mix" ? ` <span class="muted small">из варианта ${esc(x.src)}</span>` : "") + `</div>`;
       rev += whyHTML(p, x);
-      if (x.num <= 20 && q.s) rev += `<div class="x-script"><span class="muted small">Что звучало:</span><div class="x-zh">${lines(q.s, { links: true })}</div>` +
+      if (x.num <= LISTEN_N && q.s) rev += `<div class="x-script"><span class="muted small">Что звучало${q.key ? " · главное подсвечено" : ""}:</span>${dialog(q.s, { links: true, mark: q.key })}` +
         (q.t ? `<button type="button" class="btn x-frag" data-x-frag="${x.num}">▶ Послушать задание ${x.num}</button>` : "") + `</div>`;
     }
     return `<div class="${cls}" data-x-q="${x.num}"><div class="x-qhead"><span class="x-qn">${x.num}.</span>${body}</div><div class="x-choices x-c-${p.id}" role="group" aria-label="Ответ на задание ${x.num}">${btns}</div>${rev}</div>`;
@@ -296,7 +326,8 @@
     const q = x.q, a = q.ans, part = E.parts[p.id].part, L = LET.indexOf(a);
     const said = q.ru ? q_(q.ru.split(" / Вопрос: ")[0]) : "";
     let t = "";
-    if (p.id === "l1") t = a === "1" ? `Звучит ${said} — это и нарисовано, поэтому ✓.` : `Звучит ${said}, а на картинке другое, поэтому ✗.`;
+    if (q.why) t = esc(q.why).replace(/[\u3400-\u9fff]+/g, m => `<span class="x-zhw" lang="zh">${m}</span>`);
+    else if (p.id === "l1") t = a === "1" ? `Звучит ${said} — это и нарисовано, поэтому ✓.` : `Звучит ${said}, а на картинке другое, поэтому ✗.`;
     else if (p.id === "l2") t = `Звучит ${said} — это картинка ${a}.`;
     else if (p.id === "l3") t = `Диалог: ${said} — к нему подходит картинка ${a}.`;
     else if (p.id === "l4") {
@@ -342,6 +373,7 @@
       `<div class="tr-summary"><div class="tr-stat"><span class="v">${li}</span><span class="t">аудирование из 100</span></div>` +
       `<div class="tr-stat"><span class="v">${re}</span><span class="t">чтение из 100</span></div>` +
       `<div class="tr-stat"><span class="v">${Math.max(1, Math.round(sec / 60))} мин</span><span class="t">заняло</span></div></div>` +
+      `<p class="muted small">Считается как на HSK 1: каждый раздел оценивается из 100, итог — их сумма. Минимума по отдельному разделу нет: важно набрать от 120 в сумме.</p>` +
       `<div class="x-review-bar"><h3 class="tr-h3">Разбор</h3><div class="seg-btns"><button type="button" class="btn${E.only ? "" : " on"}" data-x-only="0" aria-pressed="${!E.only}">Все задания</button>` +
       `<button type="button" class="btn${E.only ? " on" : ""}" data-x-only="1" aria-pressed="${E.only}">Только ошибки · ${wrongN}</button></div>` +
       `<label class="x-pyt"><input type="checkbox" data-x-py${E.py ? " checked" : ""}> пиньинь</label></div>` +

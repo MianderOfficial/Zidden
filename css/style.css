@@ -1090,3 +1090,5 @@ html.nav-open .jump { display: none; }
 .mw-why { grid-column: 2; line-height: 1.55; font-size: 15px; }
 .x-countdown.x-wait { display: block; line-height: 2.2; font-weight: 500; }
 .x-wait .x-pbtn { vertical-align: middle; margin: 0 4px; }
+.st-dot { fill: var(--seal); stroke: var(--card); stroke-width: 18; opacity: 0; transition: opacity .15s; pointer-events: none; }
+.st-dot.on { opacity: .9; }

@@ -1212,12 +1212,33 @@
         `<span class="st-count muted small" aria-live="polite"></span>`;
       box.appendChild(bar);
       const playBtn = bar.querySelector(".st-play"), count = bar.querySelector(".st-count");
-      let k = 0, playing = false, timer = 0, run = 0;
-      const set = (i, on, anim) => {
-        const s = all[i];
-        s.el.style.transition = anim ? `stroke-dashoffset ${s.dur}ms cubic-bezier(.4, 0, .6, 1)` : "none";
-        s.el.style.strokeDashoffset = on ? 0 : s.len;
-        s.el.classList.toggle("now", !!anim);
+      let k = 0, playing = false, timer = 0, run = 0, raf = 0;
+      // точка-«кончик кисти»: показывает, откуда и куда ведётся черта
+      all.forEach(st => {
+        const g = st.el.parentNode;
+        st.dot = mk("circle", { r: 58, class: "st-dot" }, g);
+        st.plen = st.el.getTotalLength();
+      });
+      const set = (i, on) => {
+        const st = all[i];
+        st.el.style.transition = "none";
+        st.el.style.strokeDashoffset = on ? 0 : st.len;
+        st.el.classList.remove("now"); st.dot.classList.remove("on");
+      };
+      // плавная прорисовка черты: dir = 1 — пишем (от начала к концу), -1 — стираем обратно к началу
+      const animate = (i, dir, slow, done) => {
+        const st = all[i], dur = st.dur * (slow ? 1.8 : 1), t0 = performance.now();
+        const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        st.el.style.transition = "none"; st.el.classList.add("now"); st.dot.classList.add("on");
+        const frame = now => {
+          const t = Math.min(1, (now - t0) / dur), p = dir > 0 ? ease(t) : 1 - ease(t);
+          st.el.style.strokeDashoffset = st.len * (1 - p);
+          const pt = st.el.getPointAtLength(Math.min(st.plen, p * st.len));
+          st.dot.setAttribute("cx", pt.x); st.dot.setAttribute("cy", pt.y);
+          if (t < 1) raf = requestAnimationFrame(frame);
+          else { st.el.classList.remove("now"); st.dot.classList.remove("on"); if (dir < 0) st.el.style.strokeDashoffset = st.len; done(); }
+        };
+        raf = requestAnimationFrame(frame);
       };
       const ui = () => {
         playBtn.innerHTML = playing ? I.pause : I.play; playBtn.setAttribute("aria-label", playing ? "Пауза" : "Смотреть дальше"); playBtn.classList.toggle("on", playing);
@@ -1225,31 +1246,32 @@
         bar.querySelector('[data-st="back"]').disabled = k === 0;
         bar.querySelector('[data-st="fwd"]').disabled = k >= all.length;
       };
-      // одна черта с анимацией; по окончании — следующая, если идёт просмотр
-      const step = id => {
+      // одна черта; по окончании — следующая, если идёт просмотр
+      const step = (id, slow) => {
         if (k >= all.length) { playing = false; ui(); return; }
-        set(k, true, true);
-        const s = all[k];
-        timer = setTimeout(() => {
+        animate(k, 1, slow, () => {
           if (id !== run) return;
-          s.el.classList.remove("now");
           k++; ui();
           if (playing && k < all.length) timer = setTimeout(() => id === run && step(id), 180);
           else { playing = false; ui(); }
-        }, s.dur + 20);
+        });
       };
       const cancel = () => {   // остановить; недорисованная черта убирается — видно ровно k готовых черт
-        run++; clearTimeout(timer);
-        if (k < all.length) set(k, false, false);
+        run++; clearTimeout(timer); cancelAnimationFrame(raf);
+        all.forEach((st, i) => { if (i >= k) set(i, false); else set(i, true); });
       };
       const P = box._player = {
-        play() { if (k >= all.length) { all.forEach((_, i) => set(i, false, false)); k = 0; } playing = true; ui(); step(++run); },
+        play() { if (k >= all.length) { all.forEach((_, i) => set(i, false)); k = 0; } playing = true; ui(); step(++run); },
         pause() { playing = false; cancel(); ui(); },
         toggle() { playing ? P.pause() : P.play(); },
-        fwd() { playing = false; cancel(); if (k < all.length) { ui(); step(++run); } },
-        back() { playing = false; cancel(); if (k > 0) { k--; set(k, false, false); } ui(); },
-        again() { cancel(); all.forEach((_, i) => set(i, false, false)); k = 0; P.play(); },
-        stop() { playing = false; run++; clearTimeout(timer); }
+        fwd() { playing = false; cancel(); if (k < all.length) { ui(); step(++run, true); } },   // шагом — медленнее, чтобы было видно направление
+        back() {
+          playing = false; cancel();
+          if (k > 0) { k--; ui(); const id = ++run; animate(k, -1, true, () => { if (id === run) ui(); }); }
+          else ui();
+        },
+        again() { cancel(); all.forEach((_, i) => set(i, false)); k = 0; P.play(); },
+        stop() { playing = false; run++; clearTimeout(timer); cancelAnimationFrame(raf); }
       };
       bar.addEventListener("click", e => { const b = e.target.closest("[data-st]"); if (b && !b.disabled) P[b.dataset.st](); });
       ui();

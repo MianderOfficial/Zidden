@@ -1060,7 +1060,8 @@
     S = { exam: true };
     window.ZEXAM.start(id, { strict: opt("hskStrict") === "true", py: opt("hskPy") !== "false" }, {
       redraw, toTop, plural: Z.plural, topOffset: () => (Z.topOffset ? Z.topOffset() : 0),
-      href: Z.href, hasWord: h => Z.byH.has(h), setPy: v => setOpt("hskPy", String(v)),
+      href: Z.href, hasWord: h => Z.byH.has(h),
+      gloss: h => { const l = Z.byH.get(h); return l ? l[0].r.split(/[;；]/)[0].replace(/\s*\([^)]*\)/g, "").trim() : ""; }, setPy: v => setOpt("hskPy", String(v)),
       stop: () => { S = null; Z.render(); toTop(); },
       saveTest: (rec, ok) => { db.tests.push(rec); const L = logDay(); L.n += 40; L.ok += ok; L.sec += rec.sec; save(); }
     });
@@ -1175,6 +1176,17 @@
   }
 
   // ================= события =================
+  // копирование: буфер обмена, а если браузер не даёт (старый Android, не https) — через скрытое поле
+  function copyText(txt) {
+    const old = () => new Promise((ok, bad) => {
+      const ta = document.createElement("textarea");
+      ta.value = txt; ta.setAttribute("readonly", ""); ta.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+      let done = false; try { done = document.execCommand("copy"); } catch (e) {}
+      ta.remove(); done ? ok() : bad();
+    });
+    return navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(txt).catch(old) : old();
+  }
   function inTrainer(el) { return root && root.contains(el); }
   document.addEventListener("click", e => {
     const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-yd-copy],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set],[data-tr-var]");
@@ -1215,7 +1227,7 @@
     else if ("trYdIn" in d) YD.login();
     else if ("trYdOut" in d) { if (confirm("Отключить синхронизацию с Яндекс Диском? Прогресс в этом браузере и файл на Диске останутся.")) YD.logout(); }
     else if ("trYdSync" in d) { YD.sync("вручную"); redraw(); }
-    else if ("trYdCopy" in d) { const txt = YD.journal().join("\n"); (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { t.textContent = "Скопировано"; }, () => prompt("Скопируй журнал:", txt)); }
+    else if ("trYdCopy" in d) { const txt = YD.journal().join("\n"); copyText(txt).then(() => { t.textContent = "Скопировано"; }, () => prompt("Скопируй журнал:", txt)); }
     else if ("trReset" in d) { if (confirm("Стереть весь прогресс тренажёра, наборы и результаты тестов? Это нельзя отменить — сначала можно сохранить его в файл.")) { db = fresh(); save(); redraw(); Z.render(); } }
     else if (d.trDel) { const s = db.sets.find(x => x.id === d.trDel); if (s && confirm(`Удалить набор «${s.name}»? Прогресс по словам останется.`)) { db.sets = db.sets.filter(x => x !== s); if (opt("deck") === "set:" + s.id) setOpt("deck", "hsk1"); save(); redraw(); } }
     else if (d.trRename) { const s = db.sets.find(x => x.id === d.trRename); const nm = s && prompt("Новое название набора", s.name); if (nm && nm.trim()) { s.name = nm.trim(); save(); redraw(); } }

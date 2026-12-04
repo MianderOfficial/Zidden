@@ -1413,23 +1413,42 @@
     const el = scroller();
     const top = el ? el.scrollTop : scrollY, view = el ? el.clientHeight : innerHeight, full = el ? el.scrollHeight : document.documentElement.scrollHeight;
     const long = full > view * 2.2;
-    jumpUp.hidden = !(long && top > view * 1.2);
-    jumpDown.hidden = !(long && full - top - view > view * 1.2);
+    const up = !(long && top > view * 1.2), down = !(long && full - top - view > view * 1.2);
+    // менять атрибут только когда нужно: иначе наблюдатель ниже видит изменение и запускает проверку снова, по кругу
+    if (jumpUp.hidden !== up) jumpUp.hidden = up;
+    if (jumpDown.hidden !== down) jumpDown.hidden = down;
   }
   let jumpRaf = 0;
   const jumpLater = () => { if (!jumpRaf) jumpRaf = requestAnimationFrame(() => { jumpRaf = 0; jumpState(); }); };
   window.addEventListener("scroll", jumpLater, { passive: true });
   window.addEventListener("resize", jumpLater);
   sheet.addEventListener("scroll", jumpLater, { passive: true });
-  new MutationObserver(jumpLater).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  // содержимое страницы и карточки перерисовалось — длина могла измениться
+  const jumpObs = new MutationObserver(jumpLater);
+  jumpObs.observe(document.querySelector("main") || document.body, { childList: true });
+  jumpObs.observe(sheet, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+
+  // плавная прокрутка своей анимацией: одинаково мягко и на короткой, и на очень длинной странице
+  let jumpAnim = 0;
   function jumpTo(down) {
     const el = scroller(), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const y = down ? (el ? el.scrollHeight : document.documentElement.scrollHeight) : 0;
-    const cur = el ? el.scrollTop : scrollY, view = el ? el.clientHeight : innerHeight;
-    // далеко — сразу, без плавной прокрутки (по длинному списку она тянется секундами)
-    (el || window).scrollTo({ top: y, behavior: reduce || Math.abs(y - cur) > view * 8 ? "auto" : "smooth" });
-    if (down) setTimeout(() => (el || window).scrollTo({ top: el ? el.scrollHeight : document.documentElement.scrollHeight }), 400);  // список мог дорисоваться
+    const getY = () => el ? el.scrollTop : scrollY;
+    const maxY = () => (el ? el.scrollHeight - el.clientHeight : document.documentElement.scrollHeight - innerHeight);
+    const set = y => el ? (el.scrollTop = y) : window.scrollTo(0, y);
+    cancelAnimationFrame(jumpAnim);
+    const from = getY(), dist = Math.abs((down ? maxY() : 0) - from);
+    if (reduce) { set(down ? maxY() : 0); return; }
+    const dur = Math.min(900, 380 + Math.sqrt(dist) * 3), t0 = performance.now();
+    const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), to = down ? maxY() : 0;  // список мог дорисоваться — цель пересчитывается
+      set(from + (to - from) * ease(k));
+      if (k < 1) jumpAnim = requestAnimationFrame(step);
+    };
+    jumpAnim = requestAnimationFrame(step);
   }
+  // палец или колёсико во время анимации — остановить её
+  ["wheel", "touchstart"].forEach(ev => window.addEventListener(ev, () => cancelAnimationFrame(jumpAnim), { passive: true }));
   jumpUp.addEventListener("click", () => jumpTo(false));
   jumpDown.addEventListener("click", () => jumpTo(true));
   jumpState();

@@ -1029,3 +1029,14 @@ html[data-theme="dark"] .x-pic { mix-blend-mode: normal; background: #fff; borde
 @media print { .jump { display: none; } }
 html.nav-open .jump { display: none; }
 .x-pyoff { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--seal); cursor: not-allowed; opacity: .75; }
+/* выбранный вариант в общем списке зачёркивается плавной линией */
+.x-opt, .x-ansl, .x-word { position: relative; transition: opacity .35s ease; }
+.x-opt::after, .x-ansl::after, .x-word::after { content: ""; position: absolute; left: 4%; right: 4%; top: 50%; height: 2.5px; border-radius: 2px; background: var(--seal);
+  transform: scaleX(0); transform-origin: left center; transition: transform .45s cubic-bezier(.65, 0, .35, 1); pointer-events: none; }
+.x-opt::after { transform: rotate(-14deg) scaleX(0); }
+.x-taken { opacity: .45; }
+.x-taken::after { transform: scaleX(1); }
+.x-opt.x-taken::after { transform: rotate(-14deg) scaleX(1); }
+@media (prefers-reduced-motion: reduce) { .x-opt::after, .x-ansl::after, .x-word::after { transition: none; } }
+.x-why { margin: 8px 0 0; line-height: 1.55; font-size: 15px; }
+.x-why b { color: var(--pen); font-weight: 600; }

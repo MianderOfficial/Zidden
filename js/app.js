@@ -1405,16 +1405,24 @@
   // ================= события =================
   // Цепочка открытых подряд карточек (слово → иероглиф → ключ…), чтобы вернуться на шаг назад, не закрывая.
   // Ссылки внутри карточки меняют #адрес, поэтому «Назад» — это history.back(), как кнопка браузера.
-  let routed = null, trail = [];
+  // Номер шага и начало цепочки храним в history.state: так «вперёд» на уже открытую раньше карточку
+  // (слово → ключ → то же слово) не путается с возвратом назад.
+  let routed = null, back = false;
   const isSheetHash = h => /^#(w|r|k)=/.test(h || "");
   function backBtn() {
-    return trail.length ? `<button type="button" class="btn" data-back aria-label="Назад к предыдущей карточке">← Назад</button>` : "";
+    return back ? `<button type="button" class="btn" data-back aria-label="Назад к предыдущей карточке">← Назад</button>` : "";
   }
   function route() {
     if (location.hash === routed) return;
-    if (!isSheetHash(location.hash)) trail = [];
-    else if (trail.length && trail[trail.length - 1] === location.hash) trail.pop();
-    else if (isSheetHash(routed) && !sheet.hidden) { trail.push(routed); if (trail.length > 50) trail.shift(); }
+    let st = history.state;
+    if (!st || typeof st.z !== "number") {   // новый шаг истории
+      const prev = window.__zst || { z: 0, c: 0 };
+      const z = prev.z + 1, c = isSheetHash(routed) && !sheet.hidden ? prev.c : z;
+      st = { z, c };
+      try { history.replaceState(st, ""); } catch (e) {}
+    }
+    window.__zst = st;
+    back = isSheetHash(location.hash) && st.z > st.c;
     routed = location.hash;
     const m = /^#w=(.+)$/.exec(location.hash), r = /^#r=(.+)$/.exec(location.hash), k = /^#k=(\d+)$/.exec(location.hash);
     if (m) openEntry(decodeURIComponent(m[1]));

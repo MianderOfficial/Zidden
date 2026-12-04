@@ -378,8 +378,59 @@
   function viewMw() {
     const sub = subInfo["mw"].sub;
     const r = subHTML(sub, { ex: true });
-    return `<h1 class="page-title">Счётные слова</h1><p class="page-lead">${linkify(sub.hint)}</p>` + (r.count ? r.html : rows([]));
+    return `<h1 class="page-title">Счётные слова</h1><p class="page-lead">${linkify(sub.hint)}</p>` +
+      `<div class="mw-find"><label class="mw-find-l" for="mwq">Для какого слова нужно счётное слово?</label>` +
+      `<input id="mwq" class="mw-q" type="search" placeholder="например: тетрадь, кошка, 电脑" autocomplete="off" enterkeyhint="search" value="${esc(mwQuery)}">` +
+      `<div class="mw-res" id="mwres" aria-live="polite">${mwQuery ? mwFindHTML(mwQuery) : ""}</div></div>` +
+      (r.count ? r.html : rows([]));
   }
+  // ---------- поиск счётного слова по существительному ----------
+  // Ищем существительные по переводу (или по иероглифам), затем счётные слова: в описании которых есть это слово
+  // («счётное слово для книг, тетрадей») или в примерах которых оно стоит сразу после счётного (一本书).
+  let mwQuery = "";
+  const ruStem = w => { w = w.toLowerCase().replace(/ё/g, "е"); return w.length <= 4 ? w : w.slice(0, Math.max(4, w.length - 2)); };
+  function mwFind(q) {
+    q = q.trim(); if (!q) return null;
+    const MW = WORDS.filter(w => w.cats.includes("mw"));
+    const zh = /[\u4e00-\u9fff]/.test(q);
+    const stems = zh ? [] : q.split(/[\s,]+/).filter(x => x.length >= 3).map(ruStem);
+    const nouns = WORDS.filter(w => !w.cats.includes("mw") && (zh ? w.h === q || (q.length > 1 && w.h.includes(q))
+      : stems.length && stems.every(st => w.r.toLowerCase().replace(/ё/g, "е").split(/[;；(]/)[0].split(/[^а-яa-z]+/).some(x => x.startsWith(st)))));
+    const allEx = WORDS.flatMap(w => (w.ex || []).map(e => e[0]));
+    const res = [];
+    for (const m of MW) {
+      let why = null;
+      const desc = m.r.toLowerCase().replace(/ё/g, "е");
+      for (const n of nouns) {
+        const ex = (m.ex || []).find(e => e[0].includes(m.h + n.h)) || allEx.filter(z => z.includes(m.h + n.h)).map(z => [z, ""])[0];
+        if (ex) { why = { n, ex }; break; }
+      }
+      if (!why && stems.length && stems.every(st => desc.split(/[^а-яa-z]+/).some(x => x.startsWith(st)))) why = { n: nouns[0] || null, ex: null, desc: true };
+      if (why && m.h !== "个") res.push({ m, ...why });
+    }
+    return { nouns, res };
+  }
+  function mwFindHTML(q) {
+    const f = mwFind(q);
+    if (!f) return "";
+    const ge = WORDS.find(w => w.h === "个");
+    const geLine = ge ? `<p class="muted small">Если не знаешь точно — подойдёт универсальное <a href="${href("个")}" class="hz">个</a> gè: его поймут с любым словом.</p>` : "";
+    if (!f.res.length) {
+      const nn = f.nouns.slice(0, 3).map(n => `<a href="${href(n.h)}"><span class="hz">${esc(n.h)}</span> — ${esc(n.r)}</a>`).join("; ");
+      return `<p>${nn ? `Нашлось: ${nn}. ` : ""}Особого счётного слова в словаре для этого нет.</p>` + geLine;
+    }
+    return f.res.map(x => {
+      const noun = x.n ? `<a href="${href(x.n.h)}" class="hz">${esc(x.n.h)}</a> ${esc(x.n.r.split(/[;；]/)[0])}` : "";
+      const ex = x.ex ? `<span class="hz">${esc(x.ex[0])}</span>${x.ex[1] ? ` — ${esc(x.ex[1])}` : ""}` : "";
+      return `<div class="mw-hit"><a class="mw-hz hz" href="${href(x.m.h)}">${esc(x.m.h)}</a><span class="py">${esc(pyOf(x.m))}</span>` +
+        `<div class="mw-why">${esc(x.m.r)}${noun ? `<br>${noun}` : ""}${ex ? `<br>${ex}` : ""}</div></div>`;
+    }).join("") + geLine;
+  }
+  document.addEventListener("input", e => {
+    if (e.target.id !== "mwq") return;
+    mwQuery = e.target.value;
+    const box = $("#mwres"); if (box) box.innerHTML = mwFindHTML(mwQuery);
+  });
   function viewColor() {
     const list = WORDS.filter(w => w.cats.includes("color") && passFilter(w));
     const cards = list.map(w =>
@@ -932,12 +983,18 @@
       return s ? `${s} ${plural(s, "черта", "черты", "черт")}` : "";
     } });
   }
+  // упражнение по правилу: собрать фразы из его примеров (тренажёр)
+  function ruleTrainHTML(r) {
+    const n = window.ZTRAIN && window.ZTRAIN.ruleCount ? window.ZTRAIN.ruleCount(r.id) : 0;
+    return n >= 2 ? `<section class="e-sec"><h2 class="e-sec-h">Потренировать</h2><p class="muted small">Собери по переводу ${n} ${plural(n, "фразу", "фразы", "фраз")} из примеров этого правила.</p>` +
+      `<button type="button" class="btn-go" data-rule-train="${esc(r.id)}">Собрать фразы</button></section>` : "";
+  }
   function openRule(id) {
     const r = ruleById.get(id);
     if (!r) { closeEntry(); return; }
     sheet.innerHTML = `<div class="sheet-bar"><span class="sheet-nav"><button type="button" class="btn" data-close aria-label="Закрыть правило">✕ Закрыть</button>${backBtn()}</span>` +
       `<button type="button" class="btn" data-goto-rule="${esc(r.id)}">Все правила</button></div>` +
-      `<p class="e-kicker">Правило · ${esc(secTitle(r.sec))}</p>` + ruleHTML(r, { h1: true });
+      `<p class="e-kicker">Правило · ${esc(secTitle(r.sec))}</p>` + ruleHTML(r, { h1: true }) + ruleTrainHTML(r);
     if (sheet.hidden) lastFocus = document.activeElement;
     sheet.hidden = false; backdrop.hidden = false;
     document.body.style.overflow = "hidden";
@@ -1098,29 +1155,98 @@
     const cdn = () => get(`https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${encodeURIComponent(c)}.json`);
     (STROKE_SET.has(c) && location.protocol !== "file:" ? get(`strokes/${wid(c)}.json`).catch(cdn) : cdn()).then(ok, fail);
   }
+  // Анимация порядка черт — свой проигрыватель: пауза, шаг назад / вперёд, с начала.
+  // Черта «прорисовывается» толстой линией по её средней линии, обрезанной по контуру черты (как в Hanzi Writer).
   function showStrokes(h, btn, box, opt) {
     box = box || $("#strokes"); opt = opt || {};
+    if (box._player) box._player.stop();
     box.innerHTML = `<span class="muted small">Загружаю…</span>`;
-    loadWriter().then(() => {
+    const chars = [...h];
+    Promise.all(chars.map(c => new Promise(ok => charData(c, ok, () => ok(null))))).then(datas => {
       box.innerHTML = "";
-      [...h].forEach(c => {
-        const fig = document.createElement("figure");
-        fig.className = "stroke-fig";
-        const cell = document.createElement("div");
-        cell.className = "stroke-cell"; cell.title = "Нажми, чтобы повторить";
+      const all = [];   // все черты слова подряд: {el, len, dur}
+      const NS = "http://www.w3.org/2000/svg";
+      const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+      chars.forEach((c, ci) => {
+        const fig = document.createElement("figure"); fig.className = "stroke-fig";
+        const cell = document.createElement("div"); cell.className = "stroke-cell"; cell.title = "Нажми — пауза / продолжить";
         fig.appendChild(cell);
         const cap = opt.caption && opt.caption(c);
         if (cap) { const fc = document.createElement("figcaption"); fc.textContent = cap; fig.appendChild(fc); }
         box.appendChild(fig);
-        const wr = window.HanziWriter.create(cell, c, {
-          width: 132, height: 132, padding: 8, strokeColor: cssv("--ink"), radicalColor: cssv("--seal"), outlineColor: cssv("--rule"),
-          strokeAnimationSpeed: 1.1, delayBetweenStrokes: 180, showOutline: true, charDataLoader: charData,
-          onLoadCharDataError: () => { cell.textContent = "нет данных"; }
+        const d = datas[ci];
+        if (!d) { cell.textContent = "нет данных"; return; }
+        const svg = mk("svg", { viewBox: "0 0 1024 1024", class: "stroke-svg", "aria-label": `Порядок черт: ${c}`, role: "img" }, cell);
+        const g = mk("g", { transform: "translate(0, 900) scale(1, -1)" }, svg);
+        const rad = new Set(d.radStrokes || []);
+        d.strokes.forEach((path, i) => {
+          mk("path", { d: path, class: "st-outline" }, g);
+          const id = `st-${Math.random().toString(36).slice(2)}`;
+          const cp = mk("clipPath", { id }, g); mk("path", { d: path }, cp);
+          const pts = d.medians[i];
+          const line = mk("path", { d: "M " + pts.map(p => p.join(" ")).join(" L "), class: "st-ink" + (rad.has(i) ? " rad" : ""), "clip-path": `url(#${id})` }, g);
+          let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+          len += 200;   // запас под толщину: линия должна закрыть и концы черты
+          line.style.strokeDasharray = `${len} ${len}`;
+          line.style.strokeDashoffset = len;
+          all.push({ el: line, len, dur: Math.max(280, Math.min(900, len * 0.9)) });
         });
-        wr.animateCharacter();
-        cell.addEventListener("click", () => wr.animateCharacter());
+        cell.addEventListener("click", () => P.toggle());
       });
-      if (btn) btn.textContent = "Повторить анимацию";
+      if (!all.length) return;
+      // кнопки управления
+      const bar = document.createElement("div");
+      bar.className = "stroke-ctl";
+      bar.innerHTML = `<button type="button" class="btn st-b" data-st="back" aria-label="Шаг назад">⏮</button>` +
+        `<button type="button" class="btn st-b st-play" data-st="play" aria-label="Пауза">❚❚</button>` +
+        `<button type="button" class="btn st-b" data-st="fwd" aria-label="Следующая черта">⏭</button>` +
+        `<button type="button" class="btn st-b" data-st="again" aria-label="Сначала">↺</button>` +
+        `<span class="st-count muted small" aria-live="polite"></span>`;
+      box.appendChild(bar);
+      const playBtn = bar.querySelector(".st-play"), count = bar.querySelector(".st-count");
+      let k = 0, playing = false, timer = 0, run = 0;
+      const set = (i, on, anim) => {
+        const s = all[i];
+        s.el.style.transition = anim ? `stroke-dashoffset ${s.dur}ms cubic-bezier(.4, 0, .6, 1)` : "none";
+        s.el.style.strokeDashoffset = on ? 0 : s.len;
+        s.el.classList.toggle("now", !!anim);
+      };
+      const ui = () => {
+        playBtn.textContent = playing ? "❚❚" : "▶"; playBtn.setAttribute("aria-label", playing ? "Пауза" : "Смотреть дальше");
+        count.textContent = `черта ${Math.min(k, all.length)} из ${all.length}`;
+        bar.querySelector('[data-st="back"]').disabled = k === 0;
+        bar.querySelector('[data-st="fwd"]').disabled = k >= all.length;
+      };
+      // одна черта с анимацией; по окончании — следующая, если идёт просмотр
+      const step = id => {
+        if (k >= all.length) { playing = false; ui(); return; }
+        set(k, true, true);
+        const s = all[k];
+        timer = setTimeout(() => {
+          if (id !== run) return;
+          s.el.classList.remove("now");
+          k++; ui();
+          if (playing && k < all.length) timer = setTimeout(() => id === run && step(id), 180);
+          else { playing = false; ui(); }
+        }, s.dur + 20);
+      };
+      const cancel = () => {   // остановить; недорисованная черта убирается — видно ровно k готовых черт
+        run++; clearTimeout(timer);
+        if (k < all.length) set(k, false, false);
+      };
+      const P = box._player = {
+        play() { if (k >= all.length) { all.forEach((_, i) => set(i, false, false)); k = 0; } playing = true; ui(); step(++run); },
+        pause() { playing = false; cancel(); ui(); },
+        toggle() { playing ? P.pause() : P.play(); },
+        fwd() { playing = false; cancel(); if (k < all.length) { ui(); step(++run); } },
+        back() { playing = false; cancel(); if (k > 0) { k--; set(k, false, false); } ui(); },
+        again() { cancel(); all.forEach((_, i) => set(i, false, false)); k = 0; P.play(); },
+        stop() { playing = false; run++; clearTimeout(timer); }
+      };
+      bar.addEventListener("click", e => { const b = e.target.closest("[data-st]"); if (b && !b.disabled) P[b.dataset.st](); });
+      ui();
+      requestAnimationFrame(() => P.play());
+      if (btn) btn.textContent = "Показать сначала";
     }).catch(() => { box.innerHTML = `<span class="muted small">Не удалось загрузить анимацию.</span>`; });
   }
   // Прописи: пишешь сам, Hanzi Writer проверяет каждую черту
@@ -1324,6 +1450,14 @@
   }
   document.addEventListener("click", e => {
     if (e.target.closest("[data-back]")) { history.back(); return; }
+    const rt = e.target.closest("[data-rule-train]");
+    if (rt) {
+      clearHash();
+      state.view = "train"; state.q = ""; $("#q").value = ""; store.set("view", "train");
+      render();
+      window.ZTRAIN.startRule(rt.dataset.ruleTrain);
+      return;
+    }
     const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-practice],[data-goto-cat],[data-goto-rule],[data-jump],[data-rad-mode]");
     if (!t) return;
     if (t.dataset.view) {
@@ -1404,6 +1538,36 @@
     topOffset: () => mobile.matches ? topEl.offsetHeight : 0
   };
   if (window.ZTRAIN) window.ZTRAIN.init(window.ZIDIAN);
+
+  // ================= свои окна вместо confirm / alert / prompt =================
+  // Встроенные окна браузера во многих приложениях (браузер внутри мессенджера) молча не показываются,
+  // и кнопка «ничего не делает». Это окно — часть страницы, работает везде.
+  window.zAsk = function (o) {
+    o = typeof o === "string" ? { text: o } : o;
+    return new Promise(done => {
+      const prev = document.activeElement;
+      const w = document.createElement("div");
+      w.className = "zask-wrap";
+      w.innerHTML = `<div class="zask" role="dialog" aria-modal="true"><p class="zask-t"></p>` +
+        (o.input != null ? `<input class="zask-in" type="text" maxlength="40">` : "") +
+        `<div class="zask-b">${o.cancel === null ? "" : `<button type="button" class="btn" data-z="0"></button>`}<button type="button" class="btn-go" data-z="1"></button></div></div>`;
+      w.querySelector(".zask-t").textContent = o.text;
+      w.querySelector('[data-z="1"]').textContent = o.ok || (o.cancel === null ? "Понятно" : "Да");
+      const cb = w.querySelector('[data-z="0"]'); if (cb) cb.textContent = o.cancel || "Отмена";
+      const inp = w.querySelector(".zask-in"); if (inp) inp.value = o.input;
+      document.body.appendChild(w);
+      const close = v => { w.remove(); document.removeEventListener("keydown", key, true); if (prev && prev.focus) prev.focus({ preventScroll: true }); done(v); };
+      const key = e => { if (e.key === "Escape") { e.preventDefault(); close(inp ? null : false); } else if (e.key === "Enter" && inp) { e.preventDefault(); close(inp.value.trim() || null); } };
+      document.addEventListener("keydown", key, true);
+      w.addEventListener("click", e => {
+        const b = e.target.closest("[data-z]");
+        if (b) close(b.dataset.z === "1" ? (inp ? inp.value.trim() || null : true) : (inp ? null : false));
+        else if (e.target === w) close(inp ? null : false);
+      });
+      (inp || w.querySelector('[data-z="1"]')).focus();
+      if (inp) inp.select();
+    });
+  };
 
   // ================= кнопки «наверх» и «в самый низ» на длинных страницах =================
   // Работают для страницы или для открытой карточки (у неё своя прокрутка).

@@ -180,6 +180,7 @@
       `<span class="x-phase">${E.phase === "listen" ? "Аудирование" : E.phase === "fill" ? "Проверь ответы" : "Чтение"}</span>` +
       `<span class="x-clock" data-x-clock>${clockText()}</span>` +
       `<span class="x-count" data-x-count>${n} / 40</span>` +
+      (E.phase === "listen" || E.phase === "fill" ? `<button type="button" class="btn x-toread" data-x-to-read>К чтению →</button>` : "") +
       (E.strict ? `<span class="x-pyt x-pyoff" title="В режиме экзамена пиньинь не показывается">пиньинь</span>`
         : `<label class="x-pyt"><input type="checkbox" data-x-py${E.py ? " checked" : ""}> пиньинь</label>`) + `</div>` +
       (sec === "li" ? playerHTML() : "") +
@@ -188,7 +189,7 @@
       `</div>`;
     const body = PARTS.filter(p => p.sec === sec).map(p => partHTML(p, false)).join("");
     let foot;
-    if (E.phase === "listen") foot = `<div class="x-foot"><p class="muted small">Когда запись закончится, будет 3 минуты, чтобы проверить ответы, потом начнётся чтение.</p><button type="button" class="btn-go" data-x-to-read>Перейти к чтению</button></div>`;
+    if (E.phase === "listen") foot = `<div class="x-foot"><p class="muted small">Когда запись закончится, будет 3 минуты, чтобы проверить ответы, потом начнётся чтение. Если всё уже отмечено, можно перейти к чтению сразу — кнопкой «К чтению» вверху или здесь.</p><button type="button" class="btn-go" data-x-to-read>Перейти к чтению</button></div>`;
     else if (E.phase === "fill") foot = `<div class="x-foot"><p class="muted small">Аудирование закончилось. Проверь ответы — чтение начнётся само, когда время выйдет.</p><button type="button" class="btn-go" data-x-to-read>Начать чтение сейчас</button></div>`;
     else foot = `<div class="x-foot"><button type="button" class="btn-go" data-x-finish>Закончить тест</button></div>`;
     return `<div class="tr-session x-exam${E.py ? "" : " x-nopy"}" data-mode="exam"><p class="tr-kicker">Пробный тест HSK 1 · ${title()}</p>${bar}${body}${foot}</div>`;
@@ -446,17 +447,18 @@
     else if (d.xSeek) { clearTimeout(E.gapTimer); E.gapTimer = null; seekV(vtime() + +d.xSeek); }
     else if ("xBegin" in d) begin();
     else if ("xExit" in d) {
-      if ((E.phase === "listen" || E.phase === "fill" || E.phase === "read") && !confirm("Выйти из теста? Ответы не сохранятся.")) return;
-      stopAll(); api.stop();
+      const go = () => { stopAll(); api.stop(); };
+      if (E.phase === "listen" || E.phase === "fill" || E.phase === "read") zAsk({ text: "Выйти из теста? Ответы не сохранятся.", ok: "Выйти", cancel: "Остаться" }).then(y => y && go());
+      else go();
     }
     else if ("xToRead" in d) {
-      if (E.phase === "listen" && vtime() < E.total - 5 && !confirm("Запись ещё идёт. Перейти к чтению? Вернуться к аудированию будет нельзя.")) return;
-      toRead();
+      if (E.phase === "listen" && vtime() < E.total - 5) zAsk({ text: "Запись ещё идёт. Перейти к чтению? Вернуться к аудированию будет нельзя.", ok: "К чтению", cancel: "Дослушать" }).then(y => y && E && toRead());
+      else toRead();
     }
     else if ("xFinish" in d) {
       const miss = E.picks.slice(20).filter(p => p == null).length;
-      if (miss && !confirm(`В чтении без ответа ${miss} ${api.plural(miss, "задание", "задания", "заданий")}. Закончить тест?`)) return;
-      finish(false);
+      if (miss) zAsk({ text: `В чтении без ответа ${miss} ${api.plural(miss, "задание", "задания", "заданий")}. Закончить тест?`, ok: "Закончить", cancel: "Вернуться" }).then(y => y && E && finish(false));
+      else finish(false);
     }
     else if ("xAgain" in d) { start(E.id, { strict: E.strict, py: E.py }, api); api.redraw(); api.toTop(); }
     else if (d.xOnly) { E.only = d.xOnly === "1"; api.redraw(); }

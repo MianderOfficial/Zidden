@@ -7,7 +7,7 @@
   let root = null;         // <main>, куда рисуется тренажёр
   const DAY = 864e5;
 
-  window.ZTRAIN = { init, view, mount, dueCount, entryHTML };
+  window.ZTRAIN = { init, view, mount, dueCount, entryHTML, ruleCount: id => ruleSentences(id).length, startRule: id => startRuleBuild(id) };
 
   // ================= навыки и упражнения =================
   // Как «оценки» (scorefiles) в Pleco: у каждого навыка своё расписание повторений.
@@ -16,11 +16,14 @@
     prod: { t: "Перевод → слово", d: "видишь перевод — вспоминаешь иероглифы" },
     aud: { t: "На слух", d: "слышишь слово — узнаёшь его" },
     ton: { t: "Пиньинь и тоны", d: "вспоминаешь чтение с тонами" },
+    pyr: { t: "Пиньинь → слово", d: "видишь пиньинь — узнаёшь слово и перевод" },
     wri: { t: "Написание", d: "пишешь иероглифы по памяти" }
   };
   const EX = [
     { id: "flash-rec", mode: "flash", skill: "rec", t: "Карточки: слово → перевод", d: "Видишь иероглифы, вспоминаешь, переворачиваешь и честно оцениваешь себя.", rad: true },
     { id: "flash-prod", mode: "flash", skill: "prod", t: "Карточки: перевод → слово", d: "Видишь перевод — вспоминаешь, как это по-китайски." },
+    { id: "flash-pyr", mode: "flash", skill: "pyr", t: "Карточки: пиньинь → перевод", d: "Видишь только пиньинь — вспоминаешь, что за слово. Помогает быстро узнавать слова по записи, как в заданиях HSK." },
+    { id: "choice-pyr", mode: "choice", skill: "pyr", t: "Пиньинь: выбери перевод", d: "Видишь пиньинь — выбираешь перевод из четырёх." },
     { id: "choice-rec", mode: "choice", skill: "rec", t: "Выбери перевод", d: "Четыре варианта перевода, один верный.", rad: true },
     { id: "choice-prod", mode: "choice", skill: "prod", t: "Выбери иероглифы", d: "По переводу найди слово среди похожих по длине." },
     { id: "choice-aud", mode: "choice", skill: "aud", t: "На слух", d: "Слушаешь запись и выбираешь, какое это слово." },
@@ -28,6 +31,7 @@
     { id: "type", mode: "type", skill: "ton", t: "Пиньинь с клавиатуры", d: "Напиши, как читается слово, вместе с тонами: знаками (nǐhǎo) или цифрой после каждого слога (ni3hao3)." },
     { id: "write", mode: "write", skill: "wri", t: "Прописи", d: "Пишешь иероглифы мышью, пером планшета или пальцем — каждая черта проверяется.", rad: true },
     { id: "build", mode: "build", t: "Собери фразу", d: "Составь китайское предложение из слов по переводу." },
+    { id: "rbuild", mode: "rbuild", t: "Правила: собери фразу", d: "Примеры из раздела «Правила»: составь предложение по переводу. Набор не нужен." },
     { id: "hsk", mode: "hsk", t: "Пробный тест HSK 1", d: "Настоящие варианты экзамена: 40 заданий с картинками и записью, таймер, 200 баллов, зачёт от 120." }
   ];
   const GRADES = [
@@ -330,7 +334,8 @@
       if (x.skill) {
         const ds = deckStats(d, x.skill);
         meta = ds.total ? `${ds.due ? `<b>${ds.due}</b> пора повторить · ` : ""}${ds.lv[0]} ${Z.plural(ds.lv[0], "новое", "новых", "новых")}` : "нет подходящих слов";
-      } else if (x.mode === "build") meta = `${sentencePool(d).length} ${Z.plural(sentencePool(d).length, "фраза", "фразы", "фраз")}`;
+      } else if (x.mode === "rbuild") meta = `${ruleSentences().length} ${Z.plural(ruleSentences().length, "фраза", "фразы", "фраз")} из правил`;
+      else if (x.mode === "build") meta = `${sentencePool(d).length} ${Z.plural(sentencePool(d).length, "фраза", "фразы", "фраз")}`;
       else if (x.mode === "hsk") { const done = new Set(db.tests.map(t => t.v).filter(Boolean)); meta = `${examList().length} ${Z.plural(examList().length, "вариант", "варианта", "вариантов")}${done.size ? ` · пройдено ${done.size}` : ""}`; }
       return `<button type="button" class="ex${x.id === e.id ? " on" : ""}" data-tr-ex="${x.id}" aria-pressed="${x.id === e.id}">` +
         `<span class="ex-t">${esc(x.t)}</span><span class="ex-d">${pyText(x.d)}</span><span class="ex-m">${meta}</span></button>`;
@@ -415,7 +420,7 @@
       try { const L = JSON.parse(localStorage.getItem("zidian.ydlog") || "[]"); L.push(line); localStorage.setItem("zidian.ydlog", JSON.stringify(L.slice(-40))); } catch (e) {}
     };
     function login() {
-      if (!YD_CLIENT_ID) { alert("Синхронизация ещё не настроена."); return; }
+      if (!YD_CLIENT_ID) { zAsk({ text: "Синхронизация ещё не настроена.", cancel: null }); return; }
       const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
       try { sessionStorage.setItem("zidian.ydState", state); } catch (e) {}
       location.href = "https://oauth.yandex.ru/authorize?response_type=token&client_id=" + encodeURIComponent(YD_CLIENT_ID) +
@@ -686,6 +691,7 @@
     if (!exFits(e, d)) e = EX.find(x => exFits(x, d));
     Z.stopSound();
     if (e.mode === "hsk") return startExam();
+    if (e.mode === "rbuild") return startRuleBuild(null);
     if (e.mode === "build") return startBuild(d);
     const q = planQueue(d, e);
     if (!q.length) return;
@@ -761,6 +767,7 @@
     const it = c.it;
     let front;
     if (S.sk === "prod") front = `<p class="fc-q-label">Как это по-китайски?</p><p class="fc-prompt">${esc(it.q)}</p><p class="muted small">${hzLen(it.h)} ${Z.plural(hzLen(it.h), "иероглиф", "иероглифа", "иероглифов")}</p>`;
+    else if (S.sk === "pyr") front = `<p class="fc-q-label">Что это за слово?</p><div class="fc-pyq py">${esc(it.py)}</div>${homo(it) ? `<p class="muted small">Так читается не одно слово — подойдёт любое из них</p>` : ""}`;
     else front = `<p class="fc-q-label">${it.kind === "k" ? "Что значит этот ключ?" : "Что это и как читается?"}</p><div class="fc-hz hz">${esc(it.h)}</div>`;
     if (!c.state.flipped) {
       return `<div class="fcard">${front}</div><div class="tr-actions"><button type="button" class="btn-go" data-tr-flip data-focus>Показать ответ <kbd>пробел</kbd></button></div>`;
@@ -769,11 +776,22 @@
     return `<div class="fcard flipped">${backHTML(it)}</div>` +
       `<div class="tr-actions"><p class="tr-keys">Насколько легко вспомнилось? Под кнопкой — когда карточка вернётся.</p>${gradeButtons(it)}</div>`;
   }
+  // слова с тем же пиньинем (他 / 她 / 它 — tā)
+  function homo(it) {
+    if (it.kind !== "w") return "";
+    return ITEMS.filter(x => x.kind === "w" && x.py === it.py && x.h !== it.h).slice(0, 4).map(x => esc(x.h)).join(", ");
+  }
   // --- выбор ответа ---
   function choiceOptions(it, sk) {
     const pool = (S.d.items.length >= 8 ? S.d.items : ITEMS).filter(x => x.kind === it.kind && x.h !== it.h && x.q !== it.q);
     let cand;
-    if (sk === "rec") {
+    if (sk === "pyr") {
+      // варианты с другим чтением: слово с тем же пиньинем было бы тоже верным ответом
+      const ok = x => x.py !== it.py && x.q !== it.q;
+      const same = pool.filter(x => ok(x) && [...x.cats].some(c => it.cats.has(c)));
+      cand = pick(same, 3);
+      if (cand.length < 3) cand = cand.concat(pick(pool.filter(x => ok(x) && !cand.includes(x)), 3 - cand.length));
+    } else if (sk === "rec") {
       const same = pool.filter(x => [...x.cats].some(c => it.cats.has(c)));
       cand = pick(same, 3);
       if (cand.length < 3) cand = cand.concat(pick(pool.filter(x => !cand.includes(x)), 3 - cand.length));
@@ -791,8 +809,9 @@
     let q;
     if (S.sk === "rec") q = `<p class="fc-q-label">Выбери перевод</p><div class="fc-hz hz">${esc(it.h)}</div>${done ? `<div class="fc-py"><span class="py">${esc(it.py)}</span>${it.kind === "w" ? sayBtn(it) : ""}</div>` : ""}`;
     else if (S.sk === "prod") q = `<p class="fc-q-label">Выбери слово</p><p class="fc-prompt">${esc(it.q)}</p>`;
+    else if (S.sk === "pyr") q = `<p class="fc-q-label">Выбери перевод</p><div class="fc-pyq py">${esc(it.py)}</div>${done ? `<div class="fc-py"><span class="hz fc-pyhz">${esc(it.h)}</span>${sayBtn(it)}</div>` : ""}`;
     else q = `<p class="fc-q-label">Какое слово прозвучало?</p><button type="button" class="big-play" data-say="${esc(it.h)}" data-py="${esc(it.p)}" aria-label="Послушать ещё раз">${Z.ICON_SOUND}<span>Послушать ещё раз</span></button>`;
-    const label = x => S.sk === "rec" ? `<span class="opt-ru">${esc(done ? x.r : x.q)}</span>` : `<span class="hz opt-hz">${esc(x.h)}</span>${done ? `<span class="py opt-py">${esc(x.py)}</span>` : ""}`;
+    const label = x => S.sk === "rec" || S.sk === "pyr" ? `<span class="opt-ru">${esc(done ? x.r : x.q)}</span>` : `<span class="hz opt-hz">${esc(x.h)}</span>${done ? `<span class="py opt-py">${esc(x.py)}</span>` : ""}`;
     const opts = st0.opts.map((x, k) => {
       let cls = "opt";
       if (done) { if (x === it) cls += " right"; else if (k === st0.picked) cls += " wrong"; }
@@ -800,7 +819,7 @@
     }).join("");
     const after = done ? `<div class="tr-actions">${st0.opts[st0.picked] === it ? `<p class="verdict ok">Верно!</p>` : `<p class="verdict bad">Неверно. Правильно: <span class="hz">${esc(it.h)}</span> <span class="py">${esc(it.py)}</span> — ${esc(it.r)}</p>`}` +
       `<button type="button" class="btn-go" data-tr-next data-focus>Дальше <kbd>пробел</kbd></button></div>` : "";
-    return `<div class="fcard">${q}</div><div class="opts${S.sk === "rec" ? " opts-ru" : ""}">${opts}</div>${after}`;
+    return `<div class="fcard">${q}</div><div class="opts${S.sk === "rec" || S.sk === "pyr" ? " opts-ru" : ""}">${opts}</div>${after}`;
   }
   function pickOpt(k) {
     const c = cur();
@@ -1006,6 +1025,59 @@
     S = { build: true, qs, i: 0, ok: 0, t0: Date.now(), e: exById("build"), d };
     redraw(); toTop();
   }
+  // ---------- фразы из правил: строки «ex: 中文 = перевод», таблицы с колонкой «Перевод», «中文 — «перевод»» ----------
+  let RULE_SENT = null;
+  function ruleSentences(id) {
+    if (!RULE_SENT) {
+      RULE_SENT = [];
+      const CJ = /[\u4e00-\u9fff]/, clean = t => t.replace(/\*\*/g, "").trim();
+      const add = (r, zh, ru) => {
+        zh = clean(zh); ru = clean(ru);
+        if (!/[。？！]$/.test(zh) || /[×\/…]/.test(zh) || !ru) return;    // только целые предложения
+        const toks = segment(zh).filter(x => !x.p);
+        if (toks.length < 3 || toks.length > 10) return;
+        if (!RULE_SENT.some(x => x.zh === zh)) RULE_SENT.push({ zh, ru, rule: r });
+      };
+      (window.RULES || []).forEach(r => {
+        let head = null;
+        String(r.body || "").split("\n").forEach(line => {
+          let m;
+          if ((m = line.match(/^ex:\s*(.+?)\s*=\s*(.+)$/))) {
+            const zs = m[1].split(/\s*—\s*/), rs = m[2].split(/\s*—\s*/);
+            if (zs.length === rs.length) zs.forEach((z, k) => add(r, z, rs[k])); else add(r, zs[0], m[2]);
+            return;
+          }
+          if (line.startsWith("|")) {
+            const cells = line.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+            if (!cells.some(c => CJ.test(c))) { head = cells; return; }
+            if (head && head.includes("Перевод")) {
+              const ti = head.indexOf("Перевод");
+              add(r, cells.filter((c, i) => i !== ti && c !== "—" && CJ.test(c)).join(""), cells[ti] || "");
+            } else cells.forEach(c => { const mm = c.match(/^([^А-Яа-яЁё]+[。？！])\s+([А-Яа-яЁё].+)$/); if (mm) add(r, mm[1], mm[2]); });
+            return;
+          }
+          head = null;
+          const re = /([\u4e00-\u9fff][\u4e00-\u9fff，、0-9]*[。？！])\s*—\s*«([^»]+)»/g;
+          while ((m = re.exec(line))) add(r, m[1], m[2]);
+        });
+      });
+    }
+    return id ? RULE_SENT.filter(x => x.rule.id === id) : RULE_SENT;
+  }
+  function startRuleBuild(id) {
+    const pool = ruleSentences(id);
+    if (!pool.length) return;
+    const qs = pick(pool, Math.min(pool.length, +opt("size") || 10)).map(x => {
+      const toks = segment(x.zh);
+      const tiles = toks.filter(t => !t.p).map(t => t.t);
+      const tail = toks.length && toks[toks.length - 1].p ? toks[toks.length - 1].t : "";
+      const extra = pick(words().filter(w => !tiles.includes(w.h) && hzLen(w.h) <= 2).map(w => w.h), 2);
+      return Object.assign({}, x, { tiles, tail, bank: shuffle(tiles.concat(extra).map((t, k) => ({ t, k }))), sel: [] });
+    });
+    const r = id && pool[0].rule;
+    S = { build: true, rb: true, rule: id, qs, i: 0, ok: 0, t0: Date.now(), e: exById("rbuild"), d: { t: r ? r.title : "фразы из правил" } };
+    redraw(); toTop();
+  }
   function buildHTML() {
     const top = (i, n) => `<div class="tr-top"><button type="button" class="btn" data-tr-stop>✕ Завершить</button><div class="tr-progress"><i style="width:${i / n * 100}%"></i></div><span class="tr-count">${Math.min(i + 1, n)} / ${n}</span></div>`;
     if (S.i >= S.qs.length) {
@@ -1020,6 +1092,7 @@
     const bank = q.bank.map((b, k) => `<button type="button" class="tile${q.sel.includes(k) ? " used" : ""}" data-tr-tile="${k}"${done || q.sel.includes(k) ? " disabled" : ""}><span class="hz">${esc(b.t)}</span></button>`).join("");
     const after = done
       ? `<div class="tr-actions"><p class="verdict ${q.checked ? "ok" : "bad"}">${q.checked ? "Верно!" : "Не совсем. Правильно:"} <span class="hz big-zh">${esc(q.zh)}</span></p>` +
+        (q.rule ? `<p class="tr-hint">Правило: <a href="#r=${esc(q.rule.id)}">${esc(q.rule.title)}</a></p>` : "") +
         `<button type="button" class="btn-go" data-tr-build-next data-focus>Дальше <kbd>пробел</kbd></button></div>`
       : `<div class="tr-actions"><button type="button" class="btn-go" data-tr-build-check${q.sel.length ? "" : " disabled"}>Проверить</button></div>`;
     return `<div class="tr-session" data-mode="build"><p class="tr-kicker">Собери фразу · ${esc(S.d.t)}</p>${top(S.i, S.qs.length)}` +
@@ -1151,7 +1224,7 @@
   }
   function hskFinish() {
     const missing = S.picks.filter(p => p == null).length;
-    if (missing && !confirm(`Без ответа ${missing} ${Z.plural(missing, "вопрос", "вопроса", "вопросов")}. Закончить тест?`)) return;
+    if (missing && !S._sure) { zAsk({ text: `Без ответа ${missing} ${Z.plural(missing, "вопрос", "вопроса", "вопросов")}. Закончить тест?`, ok: "Закончить", cancel: "Вернуться" }).then(y => { if (y && S) { S._sure = true; hskFinish(); } }); return; }
     S.finished = true; S.t1 = Date.now();
     const pts = sec => S.qs.reduce((a, q, k) => a + (q.sec === sec && S.picks[k] === q.ans ? 5 : 0), 0);
     const li = pts("li"), re = pts("re");
@@ -1202,7 +1275,7 @@
     else if (d.trEx) { setOpt("ex", d.trEx); redraw(); }
     else if (d.trVar) { setOpt("hskVar", d.trVar); redraw(); }
     else if ("trStart" in d) start();
-    else if ("trStop" in d) { if (S && S.hsk && !S.finished && !confirm("Выйти из теста? Ответы не сохранятся.")) return; stop(); }
+    else if ("trStop" in d) { if (S && S.hsk && !S.finished) zAsk({ text: "Выйти из теста? Ответы не сохранятся.", ok: "Выйти", cancel: "Остаться" }).then(y => y && stop()); else stop(); }
     else if ("trFlip" in d) { cur().state.flipped = true; if (auto()) play(cur().it); redraw(); }
     else if (d.trGrade) { answer(+d.trGrade); next(); }
     else if (d.trPick) pickOpt(+d.trPick);
@@ -1216,7 +1289,7 @@
     else if (d.trUntile) { const q = S.qs[S.i]; q.sel.splice(+d.trUntile, 1); redraw(); }
     else if ("trBuildCheck" in d) buildCheck();
     else if ("trBuildNext" in d) { S.i++; redraw(); }
-    else if ("trBuildAgain" in d) { const dd = S.d; startBuild(dd); }
+    else if ("trBuildAgain" in d) { if (S.rb) startRuleBuild(S.rule); else { const dd = S.d; startBuild(dd); } }
     else if (d.trHskPick) { S.picks[S.i] = +d.trHskPick; redraw(); }
     else if ("trHskPrev" in d) { S.i = Math.max(0, S.i - 1); redraw(); }
     else if ("trHskNext" in d) { S.i = Math.min(S.qs.length - 1, S.i + 1); redraw(); }
@@ -1225,12 +1298,12 @@
     else if ("trExport" in d) exportProgress();
     else if ("trShare" in d) shareProgress();
     else if ("trYdIn" in d) YD.login();
-    else if ("trYdOut" in d) { if (confirm("Отключить синхронизацию с Яндекс Диском? Прогресс в этом браузере и файл на Диске останутся.")) YD.logout(); }
+    else if ("trYdOut" in d) zAsk({ text: "Отключить синхронизацию с Яндекс Диском? Прогресс в этом браузере и файл на Диске останутся.", ok: "Отключить" }).then(y => y && YD.logout());
     else if ("trYdSync" in d) { YD.sync("вручную"); redraw(); }
-    else if ("trYdCopy" in d) { const txt = YD.journal().join("\n"); copyText(txt).then(() => { t.textContent = "Скопировано"; }, () => prompt("Скопируй журнал:", txt)); }
-    else if ("trReset" in d) { if (confirm("Стереть весь прогресс тренажёра, наборы и результаты тестов? Это нельзя отменить — сначала можно сохранить его в файл.")) { db = fresh(); save(); redraw(); Z.render(); } }
-    else if (d.trDel) { const s = db.sets.find(x => x.id === d.trDel); if (s && confirm(`Удалить набор «${s.name}»? Прогресс по словам останется.`)) { db.sets = db.sets.filter(x => x !== s); if (opt("deck") === "set:" + s.id) setOpt("deck", "hsk1"); save(); redraw(); } }
-    else if (d.trRename) { const s = db.sets.find(x => x.id === d.trRename); const nm = s && prompt("Новое название набора", s.name); if (nm && nm.trim()) { s.name = nm.trim(); save(); redraw(); } }
+    else if ("trYdCopy" in d) { const txt = YD.journal().join("\n"); copyText(txt).then(() => { t.textContent = "Скопировано"; }, () => zAsk({ text: "Не получилось скопировать. Выдели журнал вручную в окне выше.", cancel: null })); }
+    else if ("trReset" in d) zAsk({ text: "Стереть весь прогресс тренажёра, наборы и результаты тестов? Это нельзя отменить — сначала можно сохранить его в файл.", ok: "Стереть" }).then(y => { if (y) { db = fresh(); save(); redraw(); Z.render(); } });
+    else if (d.trDel) { const s = db.sets.find(x => x.id === d.trDel); if (s) zAsk({ text: `Удалить набор «${s.name}»? Прогресс по словам останется.`, ok: "Удалить" }).then(y => { if (y) { db.sets = db.sets.filter(x => x !== s); if (opt("deck") === "set:" + s.id) setOpt("deck", "hsk1"); save(); redraw(); } }); }
+    else if (d.trRename) { const s = db.sets.find(x => x.id === d.trRename); if (s) zAsk({ text: "Новое название набора", input: s.name, ok: "Сохранить" }).then(nm => { if (nm) { s.name = nm; save(); redraw(); } }); }
     else if (d.trUnset) { const s = db.sets.find(x => x.id === d.trUnset); if (s) { s.ids = s.ids.filter(id => id !== d.id); save(); redraw(); } }
     else if (d.trTrainSet) { setOpt("deck", "set:" + d.trTrainSet); setOpt("tab", "train"); redraw(); }
   });
@@ -1279,7 +1352,7 @@
       e.preventDefault();
       const miss = addToSet(f.dataset.trAdd, f.querySelector("input").value);
       redraw();
-      if (miss.length) alert(`Нет в словаре: ${miss.join(", ")}`);
+      if (miss.length) zAsk({ text: `Нет в словаре: ${miss.join(", ")}`, cancel: null });
     }
   });
   document.addEventListener("keydown", e => {
@@ -1379,18 +1452,18 @@
     return r;
   }
   function importProgress(file) {
-    if (file.size > 20e6) { alert("Файл слишком большой — это не файл прогресса Zidden."); return; }
+    if (file.size > 20e6) { zAsk({ text: "Файл слишком большой — это не файл прогресса Zidden.", cancel: null }); return; }
     const r = new FileReader();
     r.onload = () => {
       let x;
       try { x = JSON.parse(r.result); if (!x || x.v !== 1 || typeof x.cards !== "object") throw new Error("format"); }
-      catch (err) { alert("Это не файл прогресса Zidden: не удалось его прочитать."); return; }
+      catch (err) { zAsk({ text: "Это не файл прогресса Zidden: не удалось его прочитать.", cancel: null }); return; }
       const res = mergeProgress(x);
       save(); redraw(); Z.render();
       const n = res.added + res.newer;
-      alert(n ? `Готово! Добавлено слов и навыков: ${res.added}, обновлено более свежими результатами: ${res.newer}.` +
+      zAsk({ cancel: null, text: n ? `Готово! Добавлено слов и навыков: ${res.added}, обновлено более свежими результатами: ${res.newer}.` +
         (res.same ? ` Ещё ${res.same} здесь уже были не старее, их оставили как есть.` : "")
-        : "Всё из файла уже было в этом браузере — ничего нового.");
+        : "Всё из файла уже было в этом браузере — ничего нового." });
     };
     r.readAsText(file);
   }

@@ -1056,8 +1056,16 @@ html.nav-open .jump { display: none; }
 .st-ink.rad { stroke: var(--seal); }
 .st-ink.now { stroke: var(--pen); }
 .stroke-ctl { flex-basis: 100%; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
-.st-b { min-width: 44px; height: 40px; padding: 0 10px; font-size: 16px; line-height: 1; }
-.st-b:disabled { opacity: .4; cursor: default; }
+.stroke-ctl { gap: 8px; }
+.st-b { width: 42px; height: 42px; padding: 0; border-radius: 50%; border: 1.5px solid var(--rule); background: var(--card); color: var(--ink);
+  display: inline-grid; place-items: center; cursor: pointer; transition: border-color .15s, color .15s, background-color .15s; }
+.st-b svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.st-b svg .f { fill: currentColor; stroke-width: 1.4; }
+.st-play { width: 50px; height: 50px; border-color: var(--pen); background: var(--pen); color: var(--on-pen, #fff); }
+.st-play svg { width: 22px; height: 22px; }
+@media (hover: hover) { .st-b:not(:disabled):hover { border-color: var(--pen); color: var(--pen); } .st-play:not(:disabled):hover { color: var(--on-pen, #fff); filter: brightness(1.08); } }
+.st-b:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
+.st-b:disabled { opacity: .35; cursor: default; }
 .st-count { margin-left: 6px; font-variant-numeric: tabular-nums; }
 .stroke-cell { cursor: pointer; }
 /* своё окно подтверждения (zAsk) */

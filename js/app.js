@@ -1197,10 +1197,18 @@
       // кнопки управления
       const bar = document.createElement("div");
       bar.className = "stroke-ctl";
-      bar.innerHTML = `<button type="button" class="btn st-b" data-st="back" aria-label="Шаг назад">⏮</button>` +
-        `<button type="button" class="btn st-b st-play" data-st="play" aria-label="Пауза">❚❚</button>` +
-        `<button type="button" class="btn st-b" data-st="fwd" aria-label="Следующая черта">⏭</button>` +
-        `<button type="button" class="btn st-b" data-st="again" aria-label="Сначала">↺</button>` +
+      const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+      const I = {
+        back: ic('<path d="M6 5v14"/><path d="M18 6l-8 6 8 6z" class="f"/>'),
+        play: ic('<path d="M8 5.5v13l11-6.5z" class="f"/>'),
+        pause: ic('<path d="M8.5 5.5v13M15.5 5.5v13"/>'),
+        fwd: ic('<path d="M18 5v14"/><path d="M6 6l8 6-8 6z" class="f"/>'),
+        again: ic('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4.5v4h4"/>')
+      };
+      bar.innerHTML = `<button type="button" class="st-b" data-st="back" aria-label="Шаг назад" title="Шаг назад">${I.back}</button>` +
+        `<button type="button" class="st-b st-play" data-st="toggle" aria-label="Пауза">${I.pause}</button>` +
+        `<button type="button" class="st-b" data-st="fwd" aria-label="Следующая черта" title="Следующая черта">${I.fwd}</button>` +
+        `<button type="button" class="st-b" data-st="again" aria-label="Сначала" title="Сначала">${I.again}</button>` +
         `<span class="st-count muted small" aria-live="polite"></span>`;
       box.appendChild(bar);
       const playBtn = bar.querySelector(".st-play"), count = bar.querySelector(".st-count");
@@ -1212,7 +1220,7 @@
         s.el.classList.toggle("now", !!anim);
       };
       const ui = () => {
-        playBtn.textContent = playing ? "❚❚" : "▶"; playBtn.setAttribute("aria-label", playing ? "Пауза" : "Смотреть дальше");
+        playBtn.innerHTML = playing ? I.pause : I.play; playBtn.setAttribute("aria-label", playing ? "Пауза" : "Смотреть дальше"); playBtn.classList.toggle("on", playing);
         count.textContent = `черта ${Math.min(k, all.length)} из ${all.length}`;
         bar.querySelector('[data-st="back"]').disabled = k === 0;
         bar.querySelector('[data-st="fwd"]').disabled = k >= all.length;

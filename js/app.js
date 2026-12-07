@@ -257,7 +257,7 @@
     let t = "";
     if (w.color) t += swatch(w, "swatch", ` title="${esc(w.r)}"`);
     if (w.my) t += `<span class="tag my" title="Слово из моей тетради">тетрадь</span>`;
-    if (w.lvl && !(opt && opt.noHsk)) t += `<span class="tag" title="Уровень HSK 3.0">HSK ${w.lvl === 7 ? "7–9" : w.lvl}</span>`;
+    if (w.lvl && !(opt && opt.noHsk)) t += w.hskMy ? `<span class="tag" title="В официальном списке HSK нет; уровень — по моему курсу">HSK ${w.lvl} по курсу</span>` : `<span class="tag" title="Уровень HSK 3.0">HSK ${w.lvl === 7 ? "7–9" : w.lvl}</span>`;
     return t ? `<span class="tags">${t}</span>` : "";
   }
   function partsHTML(w) {
@@ -807,7 +807,7 @@
     const say = spoken(w);
     const tags = w.cats.map(c => subInfo[c]
       ? `<a class="tag" href="#" data-goto-cat="${esc(c)}">${esc(subInfo[c].pos.title === subInfo[c].sub.title ? subInfo[c].pos.title : subInfo[c].pos.title + " · " + subInfo[c].sub.title.toLowerCase())}</a>` : "").join("");
-    const lvl = w.hsk ? `<span class="tag">HSK ${w.hsk === 7 ? "7–9" : w.hsk}</span>` : `<span class="tag">вне HSK</span>`;
+    const lvl = w.hskMy ? `<span class="tag" title="В официальном списке HSK нет; уровень — по моему курсу">HSK ${w.hsk} по курсу</span>` : w.hsk ? `<span class="tag">HSK ${w.hsk === 7 ? "7–9" : w.hsk}</span>` : `<span class="tag">вне HSK</span>`;
     return `<div class="e-sense">` +
       `<div><span class="e-py">${esc(pyOf(w))}</span>${all && all.length > 1 ? sayBtn(w.h, w.p, `${w.h} ${pyOf(w)}`) : ""}` +
       (say ? ` <span class="e-say">произносится <a class="py" href="#r=${say.rule}" title="Почему: ${esc((ruleById.get(say.rule) || {}).title || "")}">${esc(say.py)}</a></span>` : "") + `</div>` +
@@ -861,11 +861,14 @@
       (c.use ? `<p class="tip"><b>Когда говорят:</b> ${esc(c.use)}</p>` : "") + `</section>`;
   }
   function viewChengyu() {
+    const by = store.get("cyBy", "topic");
+    const lvl = c => !c.hsk ? "" : c.hskMy ? `<span class="tag" title="В официальном списке HSK этого чэнъюя нет; уровень — по моему курсу">HSK ${c.hsk} по курсу</span>` : `<span class="tag" title="Уровень по официальному списку HSK 3.0 (2025)">${c.hsk === 7 ? "HSK 7–9" : "HSK " + c.hsk}</span>`;
     const card = c => {
       const w = (byH.get(c.h) || [])[0];
       return `<div class="cy-card"><a class="cy-hz hz" href="${href(c.h)}" lang="zh-Hans">${esc(c.h)}</a>` +
         `<div class="cy-body"><p class="cy-py"><span class="py">${esc(c.p)}</span>${w && AW.has(c.h) ? sayBtn(c.h, w.p, c.h) : ""}</p><p class="cy-r">${esc(c.r)}</p>` +
-        (c.lit ? `<p class="cy-litm muted small">${esc(c.lit)}</p>` : "") + `</div></div>`;
+        (c.lit ? `<p class="cy-litm muted small">${esc(c.lit)}</p>` : "") +
+        `<p class="cy-tags">${c.my ? `<span class="tag my">из тетради</span>` : ""}${lvl(c)}</p></div></div>`;
     };
     const n = window.ZTRAIN && window.ZTRAIN.cyCount ? window.ZTRAIN.cyCount() : 0;
     return `<h1 class="page-title">Чэнъюй <span class="hz">成语</span></h1>` +
@@ -876,7 +879,17 @@
       `<li><b>Числа</b> — не счёт, а «много» или «вразнобой»: 七嘴八舌, 千方百计.</li>` +
       `<li><b>Следы древнего языка</b>: 之 вместо 的, 而 «и, а», 其 «его», 莫 «никто не». В разборе такие иероглифы помечены <span class="cy-old">др.-кит.</span></li></ul>` +
       (n ? `<div class="rule-train"><button type="button" class="btn-go" data-cy-train>Потренировать чэнъюи</button><span class="muted small">значение, пропущенный иероглиф, чэнъюй по переводу</span></div>` : "") + `</div>` +
-      CY_GROUPS.map(([g, t, d]) => { const list = CY.filter(c => c.g === g); return list.length ? `<section class="cy-group"><h2 class="home-h">${t} <span class="n">${list.length}</span></h2><p class="muted small">${d}</p><div class="cy-grid">${list.map(card).join("")}</div></section>` : ""; }).join("");
+      `<div class="seg cy-seg" role="radiogroup" aria-label="Как сгруппировать">${[["topic", "По темам"], ["hsk", "По уровню HSK"]].map(([id, t]) =>
+        `<button type="button" class="seg-btn" role="radio" aria-checked="${by === id}" data-cy-by="${id}">${t}</button>`).join("")}</div>` +
+      (by === "hsk"
+        ? `<p class="muted small">Уровни — по официальному списку слов HSK 3.0 (программа экзамена, ноябрь 2025). Почти все чэнъюи там на продвинутом уровне 7–9.</p>` + [1, 2, 3, 4, 5, 6, 7, 0].map(L => {
+            const list = CY.filter(c => (c.hsk || 0) === L);
+            if (!list.length) return "";
+            const t = L === 0 ? "Вне списков HSK" : L === 7 ? "HSK 7–9" : L === 1 && list.every(c => c.hskMy) ? "HSK 1 по моему курсу" : `HSK ${L}`;
+            const d = L === 1 ? "Чэнъюи из моей тетради: мы проходим их на первом уровне курса. В официальном списке HSK их нет." : L === 0 ? "Этих выражений нет в официальном списке HSK 3.0, но в речи они встречаются часто." : "";
+            return `<section class="cy-group"><h2 class="home-h">${t} <span class="n">${list.length}</span></h2>${d ? `<p class="muted small">${d}</p>` : ""}<div class="cy-grid">${list.map(card).join("")}</div></section>`;
+          }).join("")
+        : CY_GROUPS.map(([g, t, d]) => { const list = CY.filter(c => c.g === g); return list.length ? `<section class="cy-group"><h2 class="home-h">${t} <span class="n">${list.length}</span></h2><p class="muted small">${d}</p><div class="cy-grid">${list.map(card).join("")}</div></section>` : ""; }).join(""));
   }
   function readingsHTML(c) {
     const rd = CH[c];
@@ -1577,7 +1590,7 @@
       window.ZTRAIN.startRule(rt.dataset.ruleTrain);
       return;
     }
-    const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-practice],[data-goto-cat],[data-goto-rule],[data-jump],[data-rad-mode]");
+    const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-practice],[data-goto-cat],[data-goto-rule],[data-jump],[data-rad-mode],[data-cy-by]");
     if (!t) return;
     if (t.dataset.view) {
       if (t.tagName === "A") e.preventDefault();  // логотип: без лишнего «#» в адресе
@@ -1589,6 +1602,8 @@
       const go = () => { window.scrollTo(0, 0); render({ quick: true }); listEl.focus({ preventScroll: true }); };
       // из шторки: сначала дать ей уехать (анимация идёт отдельно от страницы), потом строить список
       if (fromNav) requestAnimationFrame(() => setTimeout(go, 0)); else go();
+    } else if (t.dataset.cyBy) {
+      store.set("cyBy", t.dataset.cyBy); render();
     } else if (t.dataset.radMode) {
       store.set("radMode", t.dataset.radMode); render();
     } else if (t.dataset.practice) {

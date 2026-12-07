@@ -526,5 +526,5 @@
     if (playing()) pauseAll(); else audio.play().catch(() => {});
   });
 
-  window.ZEXAM = { start, html, mount, active: () => !!E, stop: stopAll, tests, lowq: id => LOWQ.has(id) };
+  window.ZEXAM = { start, html, mount, active: () => !!E, stop: stopAll, tests, lowq: id => LOWQ.has(id), unmount: () => { root = null; } };
 })();

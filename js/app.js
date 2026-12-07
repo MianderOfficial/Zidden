@@ -751,14 +751,18 @@
       const train = () => window.ZTRAIN ? window.ZTRAIN.view() : `<p class="empty">Тренажёр не загрузился: проверь, что рядом лежит файл js/trainer.js.</p>`;
       html = ({ home: viewHome, pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, chengyu: viewChengyu, train }[state.view] || viewCat)();
     }
+    // Тренажёр рисует себя в тот же контейнер, что и остальные разделы. Пока открыт другой раздел, он должен
+    // отпустить контейнер — иначе синхронизация с Диском или таймер теста перерисуют его поверх чужой страницы.
+    const isTrain = !found && state.view === "train" && window.ZTRAIN;
+    if (window.ZTRAIN && window.ZTRAIN.unmount) window.ZTRAIN.unmount();
     const pre = opt && opt.quick ? previewCut(html, 20000) : null;
     if (pre) {
       listEl.innerHTML = pre;
-      requestAnimationFrame(() => setTimeout(() => { if (seq === renderSeq) listEl.innerHTML = html; }, 0));
+      requestAnimationFrame(() => setTimeout(() => { if (seq === renderSeq) { listEl.innerHTML = html; if (isTrain) window.ZTRAIN.mount(listEl); } }, 0));
       return;
     }
     listEl.innerHTML = html;
-    if (!found && state.view === "train" && window.ZTRAIN) window.ZTRAIN.mount(listEl);
+    if (isTrain) window.ZTRAIN.mount(listEl);
   }
   function renderViews() {
     const vis = visible();

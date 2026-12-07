@@ -7,7 +7,7 @@
   let root = null;         // <main>, куда рисуется тренажёр
   const DAY = 864e5;
 
-  window.ZTRAIN = { init, view, mount, dueCount, entryHTML, ruleCount: id => ruleTones(id).length || ruleSentences(id).length, ruleIsTone: id => ruleTones(id).length > 0, cyCount: () => CYL().length, startCy: () => startCy(), startRule: id => ruleTones(id).length ? startRuleTone(id) : startRuleBuild(id) };
+  window.ZTRAIN = { init, view, mount, unmount: () => { root = null; if (window.ZEXAM && window.ZEXAM.unmount) window.ZEXAM.unmount(); }, dueCount, entryHTML, ruleCount: id => ruleTones(id).length || ruleSentences(id).length, ruleIsTone: id => ruleTones(id).length > 0, cyCount: () => CYL().length, startCy: () => startCy(), startRule: id => ruleTones(id).length ? startRuleTone(id) : startRuleBuild(id) };
 
   // ================= навыки и упражнения =================
   // Как «оценки» (scorefiles) в Pleco: у каждого навыка своё расписание повторений.

@@ -7,7 +7,7 @@
   let root = null;         // <main>, куда рисуется тренажёр
   const DAY = 864e5;
 
-  window.ZTRAIN = { init, view, mount, dueCount, entryHTML, ruleCount: id => ruleTones(id).length || ruleSentences(id).length, ruleIsTone: id => ruleTones(id).length > 0, startRule: id => ruleTones(id).length ? startRuleTone(id) : startRuleBuild(id) };
+  window.ZTRAIN = { init, view, mount, dueCount, entryHTML, ruleCount: id => ruleTones(id).length || ruleSentences(id).length, ruleIsTone: id => ruleTones(id).length > 0, cyCount: () => CYL().length, startCy: () => startCy(), startRule: id => ruleTones(id).length ? startRuleTone(id) : startRuleBuild(id) };
 
   // ================= навыки и упражнения =================
   // Как «оценки» (scorefiles) в Pleco: у каждого навыка своё расписание повторений.
@@ -32,6 +32,7 @@
     { id: "write", mode: "write", skill: "wri", t: "Прописи", d: "Пишешь иероглифы мышью, пером планшета или пальцем — каждая черта проверяется.", rad: true },
     { id: "build", mode: "build", t: "Собери фразу", d: "Составь китайское предложение из слов по переводу." },
     { id: "rbuild", mode: "rbuild", t: "Правила: собери фразу", d: "Примеры из раздела «Правила»: составь предложение по переводу. Набор не нужен." },
+    { id: "cy", mode: "cy", t: "Чэнъюи", d: "Устойчивые выражения из четырёх иероглифов: угадай значение, вставь пропущенный иероглиф, узнай по переводу." },
     { id: "hsk", mode: "hsk", t: "Пробный тест HSK 1", d: "Настоящие варианты экзамена: 40 заданий с картинками и записью, таймер, 200 баллов, зачёт от 120." }
   ];
   const GRADES = [
@@ -335,6 +336,7 @@
         const ds = deckStats(d, x.skill);
         meta = ds.total ? `${ds.due ? `<b>${ds.due}</b> пора повторить · ` : ""}${ds.lv[0]} ${Z.plural(ds.lv[0], "новое", "новых", "новых")}` : "нет подходящих слов";
       } else if (x.mode === "rbuild") meta = `${ruleSentences().length} ${Z.plural(ruleSentences().length, "фраза", "фразы", "фраз")} из правил`;
+      else if (x.mode === "cy") meta = `${CYL().length} ${Z.plural(CYL().length, "чэнъюй", "чэнъюя", "чэнъюев")}`;
       else if (x.mode === "build") meta = `${sentencePool(d).length} ${Z.plural(sentencePool(d).length, "фраза", "фразы", "фраз")}`;
       else if (x.mode === "hsk") { const done = new Set(db.tests.map(t => t.v).filter(Boolean)); meta = `${examList().length} ${Z.plural(examList().length, "вариант", "варианта", "вариантов")}${done.size ? ` · пройдено ${done.size}` : ""}`; }
       return `<button type="button" class="ex${x.id === e.id ? " on" : ""}" data-tr-ex="${x.id}" aria-pressed="${x.id === e.id}">` +
@@ -349,11 +351,11 @@
     if (e.mode === "hsk") html += examPickHTML();
     if (e.mode !== "hsk") {
       html += `<section class="tr-step"><h2 class="tr-h">Настройки</h2><div class="tr-opts">` +
-        sel("size", /build/.test(e.mode) ? "Фраз за раз" : "Карточек за раз", [[10, "10"], [20, "20"], [30, "30"], [50, "50"]]) +
+        sel("size", /build|cy/.test(e.mode) ? "Фраз за раз" : "Карточек за раз", [[10, "10"], [20, "20"], [30, "30"], [50, "50"]]) +
         (e.skill ? sel("order", "Какие карточки", [["srs", "по расписанию"], ["weak", "сначала слабые"], ["random", "все вперемешку"]]) +
           sel("newPerDay", "Новых в день", [[5, "5"], [10, "10"], [20, "20"], [50, "50"], [9999, "без ограничения"]]) : "") +
         // в «собери фразу» звука нет: целых фраз в записи нет, а склейка из слов звучит плохо
-        (/build/.test(e.mode) ? "" : sel("autoplay", "Звук", [["true", "проигрывать сам"], ["false", "по кнопке"]])) +
+        (/build|cy/.test(e.mode) ? "" : sel("autoplay", "Звук", [["true", "проигрывать сам"], ["false", "по кнопке"]])) +
         (e.mode === "write" ? sel("outline", "Контур в прописях", [["auto", "для новых и забытых"], ["on", "всегда"], ["off", "никогда"]]) : "") +
         `</div></section>`;
     }
@@ -693,6 +695,7 @@
     Z.stopSound();
     if (e.mode === "hsk") return startExam();
     if (e.mode === "rbuild") return startRuleBuild(null);
+    if (e.mode === "cy") return startCy();
     if (e.mode === "build") return startBuild(d);
     const q = planQueue(d, e);
     if (!q.length) return;
@@ -739,7 +742,7 @@
   function sessionHTML() {
     if (S.exam) return window.ZEXAM.html();
     if (S.hsk) return hskHTML();
-    if (S.build) return S.rt ? toneHTML() : buildHTML();
+    if (S.build) return S.cy ? cyHTML() : S.rt ? toneHTML() : buildHTML();
     if (S.done) return resultHTML();
     const c = cur(), total = S.q.length;
     const top = `<div class="tr-top"><button type="button" class="btn" data-tr-stop>✕ Завершить</button>` +
@@ -1140,6 +1143,54 @@
       `<div class="fcard"><p class="fc-q-label">Как это произносят на самом деле?</p><p class="fc-prompt hz big-zh">${esc(q.hz)}</p>` +
       `<p class="muted small">В словаре пишется: <span class="py">${esc(q.wr)}</span></p></div><div class="opts opts-3">${btns}</div>${after}</div>`;
   }
+  // ---------- чэнъюи: три вида вопросов ----------
+  const CYL = () => window.CHENGYU || [];
+  function startCy() {
+    const all = CYL();
+    if (all.length < 4) return;
+    const n = Math.min(+opt("size") || 10, all.length);
+    const pick = (arr, k, not) => shuffle(arr.filter(x => !not.includes(x))).slice(0, k);
+    const qs = shuffle(all.slice()).slice(0, n).map((c, i) => {
+      const kind = ["mean", "gap", "back"][i % 3];
+      const others = pick(all, 3, [c]);
+      if (kind === "gap") {
+        const chars = [...c.h], k = Math.floor(Math.random() * 4), right = chars[k];
+        const pool = [...new Set(all.flatMap(x => [...x.h]))].filter(ch => !c.h.includes(ch));
+        const opts = shuffle([right, ...shuffle(pool).slice(0, 3)]);
+        return { c, kind, k, opts, ans: right, pick: null };
+      }
+      const opts = shuffle([c, ...others]).map(x => kind === "mean" ? x.r : x.h);
+      return { c, kind, opts, ans: kind === "mean" ? c.r : c.h, pick: null };
+    });
+    S = { build: true, cy: true, qs, i: 0, ok: 0, t0: Date.now(), e: exById("cy"), d: { t: "Чэнъюи" } };
+    redraw(); toTop();
+  }
+  function cyHTML() {
+    const top = (i, n) => `<div class="tr-top"><button type="button" class="btn" data-tr-stop>✕ Завершить</button><div class="tr-progress"><i style="width:${i / n * 100}%"></i></div><span class="tr-count">${Math.min(i + 1, n)} / ${n}</span></div>`;
+    if (S.i >= S.qs.length) {
+      const bad = S.qs.filter(q => q.opts[q.pick] !== q.ans);
+      return `<div class="tr-session tr-result"><h2 class="tr-h">Готово</h2><div class="tr-summary"><div class="tr-stat"><span class="v">${S.ok} / ${S.qs.length}</span><span class="t">верно</span></div></div>` +
+        (bad.length ? `<p class="tr-h small">Стоит повторить:</p><ul class="cy-redo">${bad.map(q => `<li><a class="hz" href="#w=${encodeURIComponent(q.c.h)}">${esc(q.c.h)}</a> <span class="py">${esc(q.c.p)}</span> — ${esc(q.c.r)}</li>`).join("")}</ul>` : "") +
+        `<div class="btn-row tr-end"><button type="button" class="btn-go" data-tr-build-again>Ещё раз</button><button type="button" class="btn" data-tr-stop data-focus>К тренажёру</button></div></div>`;
+    }
+    const q = S.qs[S.i], c = q.c, done = q.pick != null, ok = done && q.opts[q.pick] === q.ans;
+    let prompt;
+    if (q.kind === "mean") prompt = `<p class="fc-q-label">Что значит этот чэнъюй?</p><p class="fc-prompt hz big-zh">${esc(c.h)}</p>${done ? `<p class="py">${esc(c.p)}</p>` : ""}`;
+    else if (q.kind === "gap") prompt = `<p class="fc-q-label">Какого иероглифа не хватает?</p><p class="fc-prompt hz big-zh">${[...c.h].map((ch, k) => k === q.k ? (done ? `<span class="cy-gap-f">${esc(ch)}</span>` : `<span class="cy-gap">？</span>`) : esc(ch)).join("")}</p><p class="muted">${esc(c.r)}</p>`;
+    else prompt = `<p class="fc-q-label">Какой чэнъюй значит:</p><p class="fc-prompt">${esc(c.r)}</p>`;
+    const btns = q.opts.map((o, k) => {
+      const cls = done ? (o === q.ans ? " right" : k === q.pick ? " wrong" : "") : "";
+      const lab = q.kind === "mean" ? `<span class="opt-ru">${esc(o)}</span>` : `<span class="hz opt-hz">${esc(o)}</span>`;
+      return `<button type="button" class="opt${cls}" data-tr-cy-pick="${k}"${done ? " disabled" : ""}><kbd>${k + 1}</kbd>${lab}</button>`;
+    }).join("");
+    const after = done
+      ? `<div class="tr-actions"><p class="verdict ${ok ? "ok" : "bad"}">${ok ? "Верно!" : "Не совсем."} <span class="hz">${esc(c.h)}</span> <span class="py">${esc(c.p)}</span> ` +
+        (Z.hasAudio(c.h, c.p) ? `<button type="button" class="say-mini" data-say="${esc(c.h)}" data-py="${esc(c.p)}" aria-label="Послушать" title="Послушать">${Z.ICON_SOUND}</button>` : "") + ` — ${esc(c.r)}.</p>` +
+        (c.lit ? `<p class="tr-hint">Дословно: ${esc(c.lit)}. <a href="#w=${encodeURIComponent(c.h)}">История и разбор</a></p>` : "") +
+        `<button type="button" class="btn-go" data-tr-build-next data-focus>Дальше <kbd>пробел</kbd></button></div>` : "";
+    return `<div class="tr-session" data-mode="cy"><p class="tr-kicker">Чэнъюи</p>${top(S.i, S.qs.length)}<div class="fcard">${prompt}</div>` +
+      `<div class="opts${q.kind === "mean" ? " opts-ru" : ""}">${btns}</div>${after}</div>`;
+  }
   function startRuleBuild(id) {
     const pool = ruleSentences(id);
     if (!pool.length) return;
@@ -1338,7 +1389,7 @@
   }
   function inTrainer(el) { return root && root.contains(el); }
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-rt-pick],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-yd-copy],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set],[data-tr-var]");
+    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-rt-pick],[data-tr-cy-pick],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-yd-copy],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set],[data-tr-var]");
     if (!t || t.disabled) return;
     const d = t.dataset;
     if (d.trToggle) { toggleSet(d.trToggle, d.h, t); return; }
@@ -1366,7 +1417,8 @@
     else if ("trBuildCheck" in d) buildCheck();
     else if ("trBuildNext" in d) { S.i++; redraw(); }
     else if (d.trRtPick != null && S.rt) { const q = S.qs[S.i]; if (q.pick == null) { q.pick = +d.trRtPick; const ok = q.opts[q.pick] === q.sp; if (ok) S.ok++; const L = logDay(); L.n++; if (ok) L.ok++; save(); redraw(); } }
-    else if ("trBuildAgain" in d) { if (S.rt) startRuleTone(S.rule); else if (S.rb) startRuleBuild(S.rule); else { const dd = S.d; startBuild(dd); } }
+    else if (d.trCyPick != null && S.cy) { const q = S.qs[S.i]; if (q.pick == null) { q.pick = +d.trCyPick; const ok = q.opts[q.pick] === q.ans; if (ok) S.ok++; const L = logDay(); L.n++; if (ok) L.ok++; save(); redraw(); } }
+    else if ("trBuildAgain" in d) { if (S.cy) startCy(); else if (S.rt) startRuleTone(S.rule); else if (S.rb) startRuleBuild(S.rule); else { const dd = S.d; startBuild(dd); } }
     else if (d.trHskPick) { S.picks[S.i] = +d.trHskPick; redraw(); }
     else if ("trHskPrev" in d) { S.i = Math.max(0, S.i - 1); redraw(); }
     else if ("trHskNext" in d) { S.i = Math.min(S.qs.length - 1, S.i + 1); redraw(); }
@@ -1447,6 +1499,7 @@
     }
     if (S.build) {
       if (S.rt && /^[1-3]$/.test(k)) { click(`[data-tr-rt-pick="${+k - 1}"]`); return; }
+      if (S.cy && /^[1-4]$/.test(k)) { click(`[data-tr-cy-pick="${+k - 1}"]`); return; }
       if (k === " " || k === "Enter") click("[data-tr-build-next]") || click("[data-tr-build-check]");
       else if (k === "Backspace") { const q = S.qs[S.i]; if (q && q.checked == null && q.sel.length) { e.preventDefault(); q.sel.pop(); redraw(); } }
       return;

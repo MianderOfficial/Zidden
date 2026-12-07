@@ -42,7 +42,7 @@
     if (cap && out) out = out[0].toUpperCase() + out.slice(1);
     return out;
   }
-  function pyOf(w) { return joinPy(w.syl, w.cap); }
+  function pyOf(w) { return w.cy ? w.syl.join(" ") : joinPy(w.syl, w.cap); }   // чэнъюи — по слогам, так их легче читать
   // Как реально произносится: изменение тонов 一 и 不 и двух третьих тонов подряд
   function sandhi(w) {
     const info = w.syl.map(sylInfo);
@@ -228,7 +228,8 @@
     { id: "train", title: "Тренажёр", learn: true },
     { id: "rules", title: "Правила", ref: true },
     { id: "diff", title: "Не путать", ref: true },
-    { id: "radicals", title: "Ключи", ref: true }
+    { id: "radicals", title: "Ключи", ref: true },
+    { id: "chengyu", title: "Чэнъюй", ref: true }
   ];
   const state = {
     view: "home",  // при входе на сайт всегда открывается главная
@@ -508,7 +509,8 @@
       ["rules", "法", "Правила", `${RULES.length} ${plural(RULES.length, "правило", "правила", "правил")} грамматики и произношения с формулами, примерами и частыми ошибками.`],
       ["diff", "辨", "Не путать", `${GROUPS.filter(g => g.kind === "diff").length} групп похожих слов, разобранных рядом: 喜欢 и 爱, 会, 能 и 可以…`],
       ["chars", "字", "Иероглифы", `${Object.keys(CH).length} иероглифов: значение, порядок черт, прописи и все слова с ними.`],
-      ["radicals", "部", "Ключи", `Все ${RADS.length} ключей: как называются по-китайски, что значат и в каких иероглифах встречаются.`]
+      ["radicals", "部", "Ключи", `Все ${RADS.length} ключей: как называются по-китайски, что значат и в каких иероглифах встречаются.`],
+      ["chengyu", "成", "Чэнъюй", `${CY.length} ${plural(CY.length, "чэнъюй", "чэнъюя", "чэнъюев")}: дословный перевод, разбор по иероглифам и история, откуда каждое выражение взялось.`]
     ];
     return `<h1 class="page-title"><span class="home-brand">Zidden</span> — китайский словарь</h1>` +
       `<p class="page-lead home-lead">Словарь китайского, который вырос из моей тетради с занятий. Здесь всё связано между собой: открываешь слово и сразу видишь, из каких иероглифов оно состоит, как звучит у носителя, как пишется по чертам, с чем его не стоит путать и какие правила к нему относятся.</p>` +
@@ -550,6 +552,13 @@
   }
 
   // ================= правила: разметка =================
+  // заметка к слову; пункты через « ;; » показываются списком (например, несколько значений 请)
+  function noteHTML(n, h) {
+    const parts = String(n).split(/\s*;;\s*/);
+    if (parts.length < 2) return `<p class="e-note">${inline(n, h)}</p>`;
+    const [head, ...items] = parts;
+    return `<div class="e-note"><p>${inline(head, h)}</p><ol class="e-note-list">${items.map(x => `<li>${inline(x, h)}</li>`).join("")}</ol></div>`;
+  }
   function inline(text, cur) {
     return String(text).split("**").map((p, k) => k % 2 ? `<b>${linkify(p, cur)}</b>` : linkify(p, cur)).join("");
   }
@@ -582,6 +591,13 @@
       } else if (l.startsWith("ex:")) {
         const exs = take(x => x.startsWith("ex:")).map(x => splitEx(x.slice(3)));
         html += exList(exs, cur);
+      } else if (l.startsWith("tl:")) {
+        // временная линия: tl: позиция (-2…2) | частица | пример | перевод
+        const pts = take(x => x.startsWith("tl:")).map(x => x.slice(3).split("|").map(c => c.trim())).sort((a, b) => a[0] - b[0]);
+        const LBL = { "-2": "когда-то", "-1": "вчера", "0": "сейчас", "1": "скоро", "2": "завтра" };
+        html += `<div class="tl" role="list"><div class="tl-axis" aria-hidden="true"><span>прошлое</span><span>будущее</span></div>` + pts.map(([pos, mk, zh, ru]) =>
+          `<div class="tl-pt${+pos === 0 ? " now" : +pos < 0 ? " past" : " fut"}" role="listitem"><span class="tl-when">${LBL[pos] || ""}</span><span class="tl-dot" aria-hidden="true"></span>` +
+          `<span class="tl-mk hz">${linkify(mk, cur)}</span><div class="tl-zh">${linkify(zh, cur)}</div><div class="tl-ru">${esc(ru)}</div></div>`).join("") + `</div>`;
       } else if (l.startsWith("tone:")) {
         const ts = take(x => x.startsWith("tone:")).map(x => x.slice(5).split("|").map(c => c.trim()));
         html += `<div class="tones">` + ts.map(([h, a, b]) =>
@@ -733,7 +749,7 @@
       }
     } else {
       const train = () => window.ZTRAIN ? window.ZTRAIN.view() : `<p class="empty">Тренажёр не загрузился: проверь, что рядом лежит файл js/trainer.js.</p>`;
-      html = ({ home: viewHome, pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, train }[state.view] || viewCat)();
+      html = ({ home: viewHome, pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, chengyu: viewChengyu, train }[state.view] || viewCat)();
     }
     const pre = opt && opt.quick ? previewCut(html, 20000) : null;
     if (pre) {
@@ -754,6 +770,7 @@
       rules: visibleRules().length,
       chars: Object.keys(CH).filter(c => (containing.get(c) || []).some(passFilter)).length,
       radicals: RADS.length,
+      chengyu: CY.length,
       train: window.ZTRAIN ? window.ZTRAIN.dueCount() : ""
     };
     const btn = v => `<button type="button" class="view-btn" role="tab" data-view="${v.id}" aria-selected="${!state.q && state.view === v.id}">` +
@@ -791,7 +808,7 @@
       `<div><span class="e-py">${esc(pyOf(w))}</span>${all && all.length > 1 ? sayBtn(w.h, w.p, `${w.h} ${pyOf(w)}`) : ""}` +
       (say ? ` <span class="e-say">произносится <a class="py" href="#r=${say.rule}" title="Почему: ${esc((ruleById.get(say.rule) || {}).title || "")}">${esc(say.py)}</a></span>` : "") + `</div>` +
       `<p class="e-ru">${w.color ? swatch(w, "swatch") + " " : ""}${esc(w.r)}</p>` +
-      (w.n ? `<p class="e-note">${linkify(w.n, w.h)}</p>` : "") +
+      (w.n ? noteHTML(w.n, w.h) : "") +
       `<div class="e-tags">${w.my ? `<span class="tag my">из моей тетради</span>` : ""}${tags}${lvl}` +
       `<span class="tag" title="Дата добавления">${esc(fmtDate(w.d))}</span></div>` +
       (w.ex ? `<div class="e-sec" style="margin-top:14px">${exList(w.ex, w.h)}</div>` : "") +
@@ -811,6 +828,51 @@
           `<span class="more">${radByN.get(CHAR_RAD[c]) ? `ключ ${esc(radByN.get(CHAR_RAD[c]).r)}. ` : ""}${other ? "другое чтение: " + esc(other) + ". " : ""}${n > 1 ? "Ещё " + nWords(n - 1) + " с этим иероглифом" : ""}</span></a>` +
           (rd ? sayBtn(c, rd[0], `${c} ${rd[0]}`) : "") + `</div>`;
       }).join("") + `</div></section>`;
+  }
+  // ================= чэнъюи =================
+  const CY = window.CHENGYU || [];
+  const CYBY = new Map(CY.map(c => [c.h, c]));
+  const CY_GROUPS = [["story", "С историей", "Выражения из древних книг: за каждым — притча, случай или строка поэта."],
+    ["num", "С числами", "Числа в чэнъюях обычно значат не счёт, а «много», «полностью» или «вразнобой»."],
+    ["daily", "На каждый день", "Чэнъюи, которые часто слышны в обычном разговоре."]];
+  const OLD_TIP = "Древнекитайское значение: в современной речи иероглиф так почти не используют";
+  function chengyuHTML(c) {
+    const syl = c.p.split(" ");
+    let k = 0;
+    const cells = c.parts.map(pt => {
+      const n = [...pt.h].length, py = syl.slice(k, k + n).join(" "); k += n;
+      const now = [...pt.h].length === 1 && CH[pt.h] ? CH[pt.h].map(r => r[1]).join("; ") : "";
+      return `<div class="cy-part${pt.old ? " old" : ""}"><a class="hz cy-ph" href="${href(pt.h)}">${esc(pt.h)}</a><span class="py">${esc(py)}</span>` +
+        `<span class="cy-pm">${inline(pt.r)}</span>${pt.old ? `<span class="cy-old" title="${OLD_TIP}">др.-кит.</span>` : ""}` +
+        `${pt.old && now ? `<span class="cy-now">сейчас: ${esc(now)}</span>` : ""}</div>`;
+    }).join("");
+    // если иероглиф повторяется (十全十美), разбор показывает его один раз — допишем слоги по порядку
+    return `<section class="e-sec cy-sec"><h2 class="e-sec-h">Чэнъюй: разбор</h2>` +
+      (c.lit ? `<p class="cy-lit"><span class="muted">Дословно:</span> ${esc(c.lit)}</p>` : "") +
+      (AW.has(c.h) ? "" : `<p class="muted small">Живой записи этого чэнъюя пока нет, а склейка из отдельных слогов звучит неестественно, поэтому кнопки «Послушать» здесь нет.</p>`) +
+      `<div class="cy-parts">${cells}</div>` +
+      (c.parts.some(p => p.old) ? `<p class="muted small">Пометка <span class="cy-old">др.-кит.</span> — значение из вэньяня, древнего письменного языка. В современной речи иероглиф так почти не используют.</p>` : "") +
+      `</section><section class="e-sec"><h2 class="e-sec-h">Откуда взялось</h2>` +
+      (c.src ? `<p class="cy-src">${inline(c.src)}</p>` : "") + `<p class="cy-story">${inline(c.story || "")}</p>` +
+      (c.use ? `<p class="tip"><b>Когда говорят:</b> ${esc(c.use)}</p>` : "") + `</section>`;
+  }
+  function viewChengyu() {
+    const card = c => {
+      const w = (byH.get(c.h) || [])[0];
+      return `<div class="cy-card"><a class="cy-hz hz" href="${href(c.h)}" lang="zh-Hans">${esc(c.h)}</a>` +
+        `<div class="cy-body"><p class="cy-py"><span class="py">${esc(c.p)}</span>${w && AW.has(c.h) ? sayBtn(c.h, w.p, c.h) : ""}</p><p class="cy-r">${esc(c.r)}</p>` +
+        (c.lit ? `<p class="cy-litm muted small">${esc(c.lit)}</p>` : "") + `</div></div>`;
+    };
+    const n = window.ZTRAIN && window.ZTRAIN.cyCount ? window.ZTRAIN.cyCount() : 0;
+    return `<h1 class="page-title">Чэнъюй <span class="hz">成语</span></h1>` +
+      `<p class="page-lead">Чэнъюй — устойчивое выражение, обычно из четырёх иероглифов. Китайцы очень любят их и в речи, и на письме: четырьмя слогами можно сказать то, на что по-русски нужна целая фраза. Почти все чэнъюи пришли из вэньяня — древнего письменного языка, поэтому в них встречаются слова, которых в современной речи нет. У многих есть своя история: притча, случай из летописи или строка поэта. Чэнъюям уделяют много внимания и в HSK следующих уровней.</p>` +
+      `<div class="cy-how"><h2 class="home-h">Как они устроены</h2><ul class="r-list">` +
+      `<li><b>Четыре слога</b> — ритм два + два: 画蛇 · 添足.</li>` +
+      `<li><b>Повтор по схеме</b>: 不…不… (不知不觉), 自…自… (自言自语), 各…各… (各式各样).</li>` +
+      `<li><b>Числа</b> — не счёт, а «много» или «вразнобой»: 七嘴八舌, 千方百计.</li>` +
+      `<li><b>Следы древнего языка</b>: 之 вместо 的, 而 «и, а», 其 «его», 莫 «никто не». В разборе такие иероглифы помечены <span class="cy-old">др.-кит.</span></li></ul>` +
+      (n ? `<div class="rule-train"><button type="button" class="btn-go" data-cy-train>Потренировать чэнъюи</button><span class="muted small">значение, пропущенный иероглиф, чэнъюй по переводу</span></div>` : "") + `</div>` +
+      CY_GROUPS.map(([g, t, d]) => { const list = CY.filter(c => c.g === g); return list.length ? `<section class="cy-group"><h2 class="home-h">${t} <span class="n">${list.length}</span></h2><p class="muted small">${d}</p><div class="cy-grid">${list.map(card).join("")}</div></section>` : ""; }).join("");
   }
   function readingsHTML(c) {
     const rd = CH[c];
@@ -879,13 +941,14 @@
     if (!entries.length && !isChar) { closeEntry(); return; }
     const hzLinks = [...h].length > 1 ? [...h].map(c => `<a href="${href(c)}" title="Иероглиф ${esc(c)}">${esc(c)}</a>`).join("") : esc(h);
     const groups = [...new Set(entries.flatMap(w => groupsOf.get(w) || []))];
+    const noRec = CYBY.has(h) && !AW.has(h);
     let html = `<div class="sheet-bar"><span class="sheet-nav"><button type="button" class="btn" data-close aria-label="Закрыть карточку">✕ Закрыть</button>${backBtn()}</span>` +
-      `<span><button type="button" class="btn" data-say="${esc(h)}" data-py="${esc(entries[0] ? entries[0].p : (CH[h] || [[""]])[0][0])}"` +
+      `<span${noRec ? " hidden" : ""}><button type="button" class="btn" data-say="${esc(h)}" data-py="${esc(entries[0] ? entries[0].p : (CH[h] || [[""]])[0][0])}"` +
       ` title="${ATTS.has(h) ? "Синтез речи: тоны взяты из словаря" : AST.has(h) ? "Собрано из записей носителя языка (слоги и части слова)" : "Запись носителя языка"}">${ICON_SOUND}Послушать</button></span></div>`;
     html += `<div class="e-head"><h1 class="e-hz" id="entry-title">${hzLinks}</h1></div>`;
     if (entries.length) html += entries.map(senseHTML).join("");
     else html += `<p class="e-ru muted">Отдельного слова ${esc(h)} в словаре нет — это иероглиф, который встречается в словах ниже.</p>`;
-    html += breakdownHTML(h, entries);
+    html += CYBY.has(h) ? chengyuHTML(CYBY.get(h)) : breakdownHTML(h, entries);
     if (isChar) html += readingsHTML(h) + charRadHTML(h);
     const rs = rulesOfH.get(h) || [];
     if (rs.length) html += `<section class="e-sec"><h2 class="e-sec-h">Правила</h2>${ruleLinksHTML(rs)}</section>`;
@@ -1038,6 +1101,7 @@
   function planSay(h, py) {
     const syl = String(py || "").trim().split(/\s+/).filter(Boolean);
     if ([...h].length > 1 && AW.has(h)) return [{ src: `audio/w/${wid(h)}.mp3` }];
+    if (CYBY.has(h)) return null;   // чэнъюй без живой записи: склейку по слогам не играем
     if (!syl.length || syl.length !== [...h].length) return null;
     if (syl.length === 1) {
       const x = sylInfo(syl[0]), k = x.base + x.tone;
@@ -1134,7 +1198,7 @@
     const clips = planSay(h, py);
     const mark = on => { if (btn) btn.classList.toggle("playing", on); };
     const fallback = () => { if (token === sayToken && !ttsSay(h) && btn) btn.title = "Не удалось воспроизвести звук"; };
-    if (!clips) { fallback(); return; }
+    if (!clips) { if (!CYBY.has(h)) fallback(); return; }
     mark(true);
     playBuffers(clips, token)
       .then(sec => new Promise(ok => setTimeout(ok, sec * 1000)))
@@ -1494,6 +1558,13 @@
   }
   document.addEventListener("click", e => {
     if (e.target.closest("[data-back]")) { history.back(); return; }
+    if (e.target.closest("[data-cy-train]")) {
+      clearHash();
+      state.view = "train"; state.q = ""; $("#q").value = ""; store.set("view", "train");
+      render();
+      window.ZTRAIN.startCy();
+      return;
+    }
     const rt = e.target.closest("[data-rule-train]");
     if (rt) {
       clearHash();

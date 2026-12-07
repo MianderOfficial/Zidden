@@ -1119,3 +1119,57 @@ html.nav-open .jump { display: none; }
 .opts-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 520px) { .opts-3 { grid-template-columns: 1fr; } }
 .opt-tone { font-size: 20px; margin: 0 auto; }
+
+/* временная линия в правиле о временах */
+.tl { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 18px 0 8px; padding-top: 48px; }
+.tl-axis { position: absolute; left: 0; right: 0; top: 70px; height: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--muted) 35%, transparent), var(--pen) 50%, color-mix(in srgb, var(--muted) 35%, transparent)); }
+.tl-axis::after { content: ""; position: absolute; right: -2px; top: -5px; border: 6px solid transparent; border-left: 9px solid color-mix(in srgb, var(--muted) 60%, transparent); }
+.tl-axis span { position: absolute; top: -68px; font-size: 12px; color: var(--muted); }
+.tl-axis span:first-child::before { content: "← "; } .tl-axis span:last-child::after { content: " →"; }
+.tl-axis span:first-child { left: 0; } .tl-axis span:last-child { right: 0; }
+.tl-pt { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; }
+.tl-when { font-size: 12.5px; color: var(--muted); height: 16px; }
+.tl-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--paper); border: 2px solid var(--muted); margin: 3px 0 6px; position: relative; z-index: 1; }
+.tl-pt.now .tl-dot { background: var(--pen); border-color: var(--pen); box-shadow: 0 0 0 4px color-mix(in srgb, var(--pen) 22%, transparent); }
+.tl-pt.now .tl-when { color: var(--pen); font-weight: 600; }
+.tl-mk { font-size: 20px; line-height: 1.2; }
+.tl-zh { font-size: 15px; line-height: 1.45; }
+.tl-ru { font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+@media (max-width: 620px) {
+  .tl { grid-template-columns: 1fr; padding: 0 0 0 26px; gap: 14px; }
+  .tl-axis { left: 8px; right: auto; top: 6px; bottom: 6px; width: 2px; height: auto; background: linear-gradient(180deg, color-mix(in srgb, var(--muted) 35%, transparent), var(--pen) 50%, color-mix(in srgb, var(--muted) 35%, transparent)); }
+  .tl-axis::after { right: -5px; top: auto; bottom: -8px; border: 6px solid transparent; border-top: 9px solid color-mix(in srgb, var(--muted) 60%, transparent); }
+  .tl-axis span { display: none; }
+  .tl-pt { align-items: flex-start; text-align: left; }
+  .tl-dot { position: absolute; left: -24px; top: 2px; margin: 0; }
+}
+
+/* чэнъюи */
+.cy-lit { font-size: 16px; margin: 4px 0 10px; }
+.cy-parts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 560px) { .cy-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cy-part { display: flex; flex-direction: column; gap: 3px; padding: 10px 10px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
+.cy-part.old { border-style: dashed; }
+.cy-ph { font-size: 30px; line-height: 1.1; color: var(--ink); text-decoration: none; }
+.cy-pm { font-size: 14px; line-height: 1.35; }
+.cy-now { font-size: 12.5px; color: var(--muted); line-height: 1.3; }
+.cy-old { align-self: flex-start; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; color: var(--seal); background: var(--seal-soft); white-space: nowrap; cursor: help; }
+.cy-src { font-size: 14px; color: var(--muted); margin: 0 0 6px; }
+.cy-story { line-height: 1.6; }
+.cy-how { margin: 6px 0 22px; }
+.cy-group { margin-top: 26px; }
+.cy-group .n { color: var(--muted); font-weight: 400; font-size: .8em; }
+.cy-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 10px; }
+.cy-card { display: flex; gap: 14px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); }
+.cy-hz { font-size: 26px; line-height: 1.15; color: var(--ink); text-decoration: none; letter-spacing: .04em; white-space: nowrap; }
+.cy-hz:hover { color: var(--pen); }
+.cy-body { min-width: 0; }
+.cy-py { display: flex; align-items: center; gap: 6px; margin: 0 0 2px; }
+.cy-r { margin: 0; line-height: 1.35; }
+.cy-litm { margin: 4px 0 0; }
+.cy-gap { display: inline-block; min-width: 1em; color: var(--pen); border-bottom: 2px solid var(--pen); }
+.cy-gap-f { color: var(--ok, #2a8a4a); border-bottom: 2px solid currentColor; }
+.cy-redo { line-height: 1.8; padding-left: 18px; }
+.e-note p { margin: 0 0 4px; }
+.e-note-list { margin: 0; padding-left: 20px; line-height: 1.55; }
+.e-note-list li + li { margin-top: 3px; }

@@ -75,5 +75,6 @@ window.CATEGORIES = [
   { id: "prep", title: "Предлоги", subs: [ { id: "prep", title: "Предлоги" } ] },
   { id: "conj", title: "Союзы", subs: [ { id: "conj", title: "Союзы" } ] },
   { id: "part", title: "Частицы", subs: [ { id: "part", title: "Частицы и суффиксы" } ] },
-  { id: "phr", title: "Фразы и выражения", subs: [ { id: "phr", title: "Фразы и выражения", order: "file" } ] }
+  { id: "phr", title: "Фразы и выражения", subs: [ { id: "phr", title: "Фразы и выражения", order: "file" } ] },
+  { id: "idiom", title: "Чэнъюи", subs: [ { id: "idiom", title: "Чэнъюи", order: "file", hint: "Устойчивые выражения из четырёх иероглифов. Почти все пришли из древних книг; разбор, история и тренировка — в разделе «Чэнъюй»." } ] }
 ];

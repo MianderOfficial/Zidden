@@ -189,6 +189,11 @@
     let out = "";
     const chars = [...text];
     for (let k = 0; k < chars.length;) {
+      if (chars[k] === "×") {   // «×неправильно» показываем зачёркнутым, без крестика
+        let j = k + 1;
+        while (j < chars.length && !/[\s,.;:→)»]/.test(chars[j])) j++;
+        if (j > k + 1) { out += `<s class="wrong" title="Так неправильно"><span class="sr">неправильно: </span>${linkify(chars.slice(k + 1, j).join(""), cur)}</s>`; k = j; continue; }
+      }
       if (!isHan(chars[k])) { out += esc(chars[k]); k++; continue; }
       let hit = null;
       for (let L = Math.min(maxLen, chars.length - k); L >= 1; L--) {
@@ -605,7 +610,7 @@
           `<span class="arr" aria-label="произносится">→ произносится</span><span class="py say">${esc(b)}</span></div>`).join("") + `</div>`;
       } else if (l.startsWith("x:")) {
         const [zh, note] = splitEx(l.slice(2)); k++;
-        html += `<p class="x-line"><span class="x-mark" aria-label="неправильно">×</span><span class="hz">${esc(zh)}</span>${note ? ` <span class="muted">— ${esc(note)}</span>` : ""}</p>`;
+        html += `<p class="x-line"><span class="sr">Неправильно: </span><span class="hz" title="Так неправильно">${esc(zh)}</span>${note ? ` <span class="muted">— ${esc(note)}</span>` : ""}</p>`;
       } else if (l.startsWith("= ")) {
         html += formulaHTML(l.slice(2), cur); k++;
       } else if (l.startsWith("- ")) {
@@ -728,7 +733,7 @@
     return null;
   }
   // Иероглиф раздела: водяной знак в углу листа и печать у заголовка
-  const SEC_CH = { home: "典", pinyin: "音", ru: "译", cat: "词", mw: "量", color: "色", date: "日", hsk: "级", chars: "字", train: "练", rules: "法", diff: "辨", radicals: "部", search: "找" };
+  const SEC_CH = { home: "典", pinyin: "音", ru: "译", cat: "词", mw: "量", color: "色", date: "日", hsk: "级", chars: "字", train: "练", rules: "法", diff: "辨", radicals: "部", chengyu: "成", search: "找" };
   let renderSeq = 0;
   function render(opt) {
     const seq = ++renderSeq;
@@ -1643,7 +1648,8 @@
     if (e.key === "Escape" && navOpen()) closeNav(true);
     else if (e.key === "Escape" && !sheet.hidden) clearHash();
     else if (e.key === "Escape" && document.activeElement === $("#q") && !$("#q").value) { topEl.classList.remove("search-open"); $("#searchBtn").focus(); }
-    else if (e.key === "/" && document.activeElement !== $("#q") && !/input|select|textarea/i.test(document.activeElement.tagName)) {
+    // «/» — к поиску; e.code: на русской раскладке та же клавиша даёт «.», а код у неё всё равно Slash
+    else if ((e.key === "/" || e.code === "Slash" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) && document.activeElement !== $("#q") && !/input|select|textarea/i.test(document.activeElement.tagName)) {
       e.preventDefault(); topEl.classList.add("search-open"); $("#q").focus();
     }
   });

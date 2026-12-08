@@ -234,7 +234,8 @@
     { id: "rules", title: "Правила", ref: true },
     { id: "diff", title: "Не путать", ref: true },
     { id: "radicals", title: "Ключи", ref: true },
-    { id: "chengyu", title: "Чэнъюй", ref: true }
+    { id: "chengyu", title: "Чэнъюй", ref: true },
+    { id: "sounds", title: "Звуки и Палладий", ref: true }
   ];
   const state = {
     view: "home",  // при входе на сайт всегда открывается главная
@@ -433,6 +434,7 @@
     }).join("") + geLine;
   }
   document.addEventListener("input", e => {
+    if (e.target.id === "palq") { store.set("palQ", e.target.value); const box = $("#pal-list"); if (box) box.innerHTML = palHTML(e.target.value); return; }
     if (e.target.id !== "mwq") return;
     mwQuery = e.target.value;
     const box = $("#mwres"); if (box) box.innerHTML = mwFindHTML(mwQuery);
@@ -515,6 +517,7 @@
       ["diff", "辨", "Не путать", `${GROUPS.filter(g => g.kind === "diff").length} групп похожих слов, разобранных рядом: 喜欢 и 爱, 会, 能 и 可以…`],
       ["chars", "字", "Иероглифы", `${Object.keys(CH).length} иероглифов: значение, порядок черт, прописи и все слова с ними.`],
       ["radicals", "部", "Ключи", `Все ${RADS.length} ключей: как называются по-китайски, что значат и в каких иероглифах встречаются.`],
+      ["sounds", "声", "Звуки и Палладий", `Как произносить инициали и финали, и таблица Палладия: как китайские слоги пишут русскими буквами. Каждый слог можно послушать.`],
       ["chengyu", "成", "Чэнъюй", `${CY.length} ${plural(CY.length, "чэнъюй", "чэнъюя", "чэнъюев")}: дословный перевод, разбор по иероглифам и история, откуда каждое выражение взялось.`]
     ];
     return `<h1 class="page-title"><span class="home-brand">Zidden</span> — китайский словарь</h1>` +
@@ -733,7 +736,7 @@
     return null;
   }
   // Иероглиф раздела: водяной знак в углу листа и печать у заголовка
-  const SEC_CH = { home: "典", pinyin: "音", ru: "译", cat: "词", mw: "量", color: "色", date: "日", hsk: "级", chars: "字", train: "练", rules: "法", diff: "辨", radicals: "部", chengyu: "成", search: "找" };
+  const SEC_CH = { home: "典", pinyin: "音", ru: "译", cat: "词", mw: "量", color: "色", date: "日", hsk: "级", chars: "字", train: "练", rules: "法", diff: "辨", radicals: "部", chengyu: "成", sounds: "声", search: "找" };
   let renderSeq = 0;
   function render(opt) {
     const seq = ++renderSeq;
@@ -754,7 +757,7 @@
       }
     } else {
       const train = () => window.ZTRAIN ? window.ZTRAIN.view() : `<p class="empty">Тренажёр не загрузился: проверь, что рядом лежит файл js/trainer.js.</p>`;
-      html = ({ home: viewHome, pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, chengyu: viewChengyu, train }[state.view] || viewCat)();
+      html = ({ home: viewHome, pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, chengyu: viewChengyu, sounds: viewSounds, train }[state.view] || viewCat)();
     }
     // Тренажёр рисует себя в тот же контейнер, что и остальные разделы. Пока открыт другой раздел, он должен
     // отпустить контейнер — иначе синхронизация с Диском или таймер теста перерисуют его поверх чужой страницы.
@@ -780,6 +783,7 @@
       chars: Object.keys(CH).filter(c => (containing.get(c) || []).some(passFilter)).length,
       radicals: RADS.length,
       chengyu: CY.length,
+      sounds: SND ? SND.n : 0,
       train: window.ZTRAIN ? window.ZTRAIN.dueCount() : ""
     };
     const btn = v => `<button type="button" class="view-btn" role="tab" data-view="${v.id}" aria-selected="${!state.q && state.view === v.id}">` +
@@ -895,6 +899,74 @@
             return `<section class="cy-group"><h2 class="home-h">${t} <span class="n">${list.length}</span></h2>${d ? `<p class="muted small">${d}</p>` : ""}<div class="cy-grid">${list.map(card).join("")}</div></section>`;
           }).join("")
         : CY_GROUPS.map(([g, t, d]) => { const list = CY.filter(c => c.g === g); return list.length ? `<section class="cy-group"><h2 class="home-h">${t} <span class="n">${list.length}</span></h2><p class="muted small">${d}</p><div class="cy-grid">${list.map(card).join("")}</div></section>` : ""; }).join(""));
+  }
+  // ================= звуки: инициали, финали, Палладий =================
+  const SND = window.SOUNDS || null;
+  // какой записанный слог сыграть для слога без тона: сначала 1-й тон, потом остальные; синтез не берём
+  let ASTTS = null;
+  function sylKey(b) {
+    if (!ASTTS) ASTTS = new Set(AUD.stts || []);
+    b = b.replace(/ü/g, "v");
+    for (const t of "12345") if (AS.has(b + t) && !ASTTS.has(b + t)) return b + t;
+    return null;
+  }
+  function sylChip(b) {
+    const k = sylKey(b), shown = k ? markTone(k.slice(0, -1), +k.slice(-1)) : b;
+    return k ? `<button type="button" class="syl-chip" data-syl="${k}" title="Послушать ${esc(shown)}"><span class="py">${esc(shown)}</span>${ICON_SOUND}</button>`
+      : `<span class="syl-chip off" title="Записи этого слога нет"><span class="py">${esc(b)}</span></span>`;
+  }
+  function viewSounds() {
+    if (!SND) return `<h1 class="page-title">Звуки</h1><p class="page-lead">Данные не загрузились.</p>`;
+    const tab = store.get("sndTab", "init");
+    const tabs = [["init", "Инициали"], ["fin", "Финали"], ["pal", "Таблица Палладия"]];
+    let html = `<h1 class="page-title">Звуки и Палладий</h1>` +
+      `<p class="page-lead">Китайский слог состоит из трёх частей: <b>инициаль</b> (声母 shēngmǔ) — начальный согласный, <b>финаль</b> (韵母 yùnmǔ) — всё, что после него, и <b>тон</b>. В слоге <span class="py">hǎo</span> инициаль h, финаль ao, тон 3-й. Инициали бывает и нет: в <span class="py">ài</span> её нет. Нажми на слог, чтобы послушать.</p>` +
+      `<div class="seg" role="radiogroup" aria-label="Раздел">${tabs.map(([id, t]) => `<button type="button" class="seg-btn" role="radio" aria-checked="${tab === id}" data-snd-tab="${id}">${t}</button>`).join("")}</div>`;
+    if (tab === "init") {
+      html += `<p class="muted small">21 инициаль. Многие идут парами: <b>без придыхания</b> (b, d, g, j, zh, z) и <b>с придыханием</b> (p, t, k, q, ch, c) — с сильным выдохом, как будто задуваешь свечу. Звонких согласных, как русские «б», «д», «г», в китайском нет: b, d, g — глухие, но мягкие. Буквы y и w — не инициали: так пишут слоги, которые начинаются с i, u, ü.</p>`;
+      SND.initials.forEach(([g, d, list]) => {
+        html += `<section class="snd-group"><h2 class="home-h">${esc(g)}</h2><p class="muted small">${esc(d)}</p><div class="tbl-wrap"><table class="snd-tbl"><thead><tr><th>Звук</th><th>Как произносится</th><th>Похоже на</th><th>Послушать</th></tr></thead><tbody>` +
+          list.map(([b, desc, ex, ru]) => `<tr><td class="snd-k py">${esc(b)}</td><td>${inline(desc)}</td><td class="snd-ru">${esc(ru)}</td><td class="snd-ex">${ex.map(sylChip).join("")}</td></tr>`).join("") +
+          `</tbody></table></div></section>`;
+      });
+    } else if (tab === "fin") {
+      html += `<p class="muted small">Финаль — гласная часть слога, иногда с -n или -ng на конце. Если инициали нет, финаль пишут по особым правилам: i → yi, u → wu, ü → yu, ie → ye и т. д. Это только запись — звучит так же.</p>`;
+      SND.finals.forEach(([g, d, list]) => {
+        html += `<section class="snd-group"><h2 class="home-h">${esc(g)}</h2><p class="muted small">${esc(d)}</p><div class="tbl-wrap"><table class="snd-tbl"><thead><tr><th>Финаль</th><th>Как произносится</th><th>Как пишется</th><th>Послушать</th></tr></thead><tbody>` +
+          list.map(([f, desc, sp, ex]) => `<tr><td class="snd-k py">${esc(f)}</td><td>${inline(desc)}</td><td class="snd-sp">${esc(sp)}</td><td class="snd-ex">${ex.map(sylChip).join("")}</td></tr>`).join("") +
+          `</tbody></table></div></section>`;
+      });
+      html += `<p class="tip"><b>-n или -ng?</b> Это разные слоги: 安 ān и 昂 áng, 金 jīn и 京 jīng. При -n кончик языка в конце касается бугорка за зубами, при -ng язык оттянут назад, а звук уходит в нос.</p>`;
+    } else {
+      const q = store.get("palQ", "");
+      html += `<div class="pal-about"><p><b>Система Палладия</b> — принятый в России способ записывать китайские слоги русскими буквами. Её в XIX веке составил синолог архимандрит Палладий (Пётр Кафаров), долго живший в Пекине, а закрепил вышедший в 1888 году китайско-русский словарь, который он готовил вместе с П. С. Поповым. По Палладию пишут китайские имена и названия в русских книгах, на картах и в новостях: 毛泽东 Máo Zédōng — Мао Цзэдун, 青岛 Qīngdǎo — Циндао, 习 Xí — Си.</p>` +
+        `<p>Это способ записи, а не подсказка к произношению: x — это «с» только на письме, а звучит мягкое «сь» с шипением. Произношение — во вкладках «Инициали» и «Финали».</p>` +
+        `<ul class="r-list"><li>j и z → цз, q и c → ц, x и s → с, zh → чж, r → ж.</li><li>-n → нь, -ng → н: 安 an — ань, 昂 ang — ан.</li><li>i после z, c, s → ы (四 si — сы), после zh, ch, sh, r → и (是 shi — ши).</li><li>yi → и, you → ю, ye → е; hui → хуэй, но dui → дуй, gui → гуй.</li>` +
+        `<li>Некоторые названия пишут по традиции, а не по Палладию: 北京 Běijīng — Пекин (по системе было бы Бэйцзин), 广州 — Гуанчжоу, но Кантон в старых книгах.</li></ul></div>` +
+        `<input class="pal-q" id="palq" type="search" value="${esc(q)}" placeholder="Найти слог: zhong или чжун" autocomplete="off" spellcheck="false">` +
+        `<div id="pal-list">${palHTML(q)}</div>`;
+    }
+    return html;
+  }
+  function palHTML(q) {
+    q = String(q || "").trim().toLowerCase().replace(/v/g, "ü");
+    const hit = ([p, r]) => !q || p.startsWith(q) || r.startsWith(q);
+    const out = SND.pall.map(([g, list]) => {
+      const l = list.filter(hit);
+      if (!l.length) return "";
+      return `<section class="pal-g"><h3 class="pal-h">${g}</h3><div class="pal-grid">${l.map(([p, r]) => {
+        const k = sylKey(p);
+        return `<${k ? `button type="button" data-syl="${k}" title="Послушать"` : "span"} class="pal-c${k ? "" : " off"}"><span class="py">${esc(p)}</span><span class="pal-d">—</span><span class="pal-r">${esc(r)}</span></${k ? "button" : "span"}>`;
+      }).join("")}</div></section>`;
+    }).join("");
+    return out || `<p class="muted">Такого слога нет. Пиши латиницей (zhong) или по-русски (чжун).</p>`;
+  }
+  function playSyl(k, btn) {
+    stopSound();
+    const token = sayToken, clips = [{ src: `audio/s/${k}.mp3` }];
+    if (btn) btn.classList.add("playing");
+    playBuffers(clips, token).then(sec => new Promise(ok => setTimeout(ok, sec * 1000)))
+      .catch(() => playElements(clips, token)).catch(() => {}).then(() => btn && btn.classList.remove("playing"));
   }
   function readingsHTML(c) {
     const rd = CH[c];
@@ -1595,7 +1667,7 @@
       window.ZTRAIN.startRule(rt.dataset.ruleTrain);
       return;
     }
-    const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-practice],[data-goto-cat],[data-goto-rule],[data-jump],[data-rad-mode],[data-cy-by]");
+    const t = e.target.closest("[data-view],[data-close],[data-say],[data-strokes],[data-practice],[data-goto-cat],[data-goto-rule],[data-jump],[data-rad-mode],[data-cy-by],[data-snd-tab],[data-syl]");
     if (!t) return;
     if (t.dataset.view) {
       if (t.tagName === "A") e.preventDefault();  // логотип: без лишнего «#» в адресе
@@ -1607,6 +1679,10 @@
       const go = () => { window.scrollTo(0, 0); render({ quick: true }); listEl.focus({ preventScroll: true }); };
       // из шторки: сначала дать ей уехать (анимация идёт отдельно от страницы), потом строить список
       if (fromNav) requestAnimationFrame(() => setTimeout(go, 0)); else go();
+    } else if (t.dataset.sndTab) {
+      store.set("sndTab", t.dataset.sndTab); render();
+    } else if (t.dataset.syl) {
+      playSyl(t.dataset.syl, t);
     } else if (t.dataset.cyBy) {
       store.set("cyBy", t.dataset.cyBy); render();
     } else if (t.dataset.radMode) {

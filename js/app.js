@@ -1578,6 +1578,7 @@
     return back ? `<button type="button" class="btn" data-back aria-label="Назад к предыдущей карточке">← Назад</button>` : "";
   }
   function route() {
+    if (window.ZPAGE && decodeURIComponent(location.hash) !== (window.ZPAGE.hash || "")) leaveStatic();
     if (location.hash === routed) return;
     let st = history.state;
     if (!st || typeof st.z !== "number") {   // новый шаг истории
@@ -1655,7 +1656,15 @@
 
   // Закрыть карточку, убрав #w=… из адреса. Через location.hash = "" нельзя:
   // браузер тогда прокручивает страницу в самый верх.
+  // Статическая страница (/w/…/, /rules/ …) — только вход с поиска. Как только человек уходит с неё внутри сайта
+  // (другая карточка, другой раздел, «Закрыть»), адрес становится обычным zidden.ru/#…, без чужого префикса.
+  function leaveStatic() {
+    if (!window.ZPAGE || location.pathname === "/") return;
+    window.ZPAGE = null;
+    try { history.replaceState(history.state, "", "/" + location.search + location.hash); } catch (e) {}
+  }
   function clearHash() {
+    leaveStatic();
     if (location.hash) history.pushState(null, "", location.pathname + location.search);
     route();
   }
@@ -1683,7 +1692,7 @@
       const fromNav = navOpen();
       closeNav(false);
       if (t.hasAttribute("data-close")) clearHash();
-      state.view = t.dataset.view; state.q = ""; $("#q").value = "";
+      leaveStatic(); state.view = t.dataset.view; state.q = ""; $("#q").value = "";
       store.set("view", state.view);
       const go = () => { window.scrollTo(0, 0); render({ quick: true }); listEl.focus({ preventScroll: true }); };
       // из шторки: сначала дать ей уехать (анимация идёт отдельно от страницы), потом строить список
@@ -1741,7 +1750,7 @@
   let timer = null;
   // Поиск ждёт паузу в наборе и не дёргается, пока китайская раскладка ещё собирает иероглиф.
   const runSearch = () => { clearTimeout(timer); timer = setTimeout(() => { if (state.q !== $("#q").value) { state.q = $("#q").value; render({ quick: true }); } }, 180); };
-  $("#q").addEventListener("input", e => { if (!e.isComposing) runSearch(); });
+  $("#q").addEventListener("input", e => { if (!e.isComposing) { leaveStatic(); runSearch(); } });
   $("#q").addEventListener("compositionend", runSearch);
   $("#q").addEventListener("keydown", e => {
     if (e.key === "Enter") { const first = listEl.querySelector(".row"); if (first) location.hash = first.getAttribute("href"); }

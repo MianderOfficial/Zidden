@@ -907,6 +907,9 @@
   let ASTTS = null;
   function sylKey(b) {
     if (!ASTTS) ASTTS = new Set(AUD.stts || []);
+    // лучшая запись слога подобрана при сборке (tools/sounds.py): живая запись дикторши, без обрезков из начала слов
+    const best = SND && SND.best && SND.best[b.replace(/v/g, "ü")];
+    if (best && AS.has(best)) return best;
     b = b.replace(/ü/g, "v");
     for (const t of "12345") if (AS.has(b + t) && !ASTTS.has(b + t)) return b + t;
     return null;

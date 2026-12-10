@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<script>window.ZPAGE={"hash": "#r=temp"};if(ZPAGE.hash&&!location.hash)history.replaceState(null,"",location.pathname+location.search+ZPAGE.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Погода и температура: 二十度, 零下十度 — правило китайского языка | Zidden</title>
+<meta name="description" content="Градусы — 度. Число с 度 само служит сказуемым, как возраст: 今天二十度 — «сегодня двадцать градусов», без 是. Ниже нуля — 零下.">
+<link rel="canonical" href="https://zidden.ru/r/temp/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Zidden">
+<meta property="og:title" content="Погода и температура: 二十度, 零下十度 — правило китайского языка | Zidden">
+<meta property="og:description" content="Градусы — 度. Число с 度 само служит сказуемым, как возраст: 今天二十度 — «сегодня двадцать градусов», без 是. Ниже нуля — 零下.">
+<meta property="og:url" content="https://zidden.ru/r/temp/">
+<meta property="og:locale" content="ru_RU">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:image" content="https://zidden.ru/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/lxgwwenkaigbscreen.css">
+<link rel="stylesheet" href="css/style.css?v=927e2ba5">
+<meta name="theme-color" content="#e9edf4">
+<script>
+  // Вход через Яндекс: Яндекс возвращает на zidden.ru/#access_token=…. Забираем токен до запуска сайта
+  // и сразу стираем его из адреса, чтобы он не попал в историю браузера и в ссылки.
+  (function () { var h = location.hash;
+    if (h.indexOf("access_token=") < 0 && h.indexOf("error=") < 0) return;
+    var p = {}; h.slice(1).split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) p[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
+    try { sessionStorage.setItem("zidian.ydAuth", JSON.stringify(p)); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search); })();
+</script>
+<script>
+  // тема ставится до отрисовки, чтобы страница не мигала белым
+  (function () { var t = null; try { t = JSON.parse(localStorage.getItem("zidian.theme")); } catch (e) {}
+    if (t !== "dark" && t !== "light") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t; })();
+</script>
+</head>
+<body>
+<a class="skip" href="#list">К списку слов</a>
+
+<header class="top">
+  <a class="logo" href="#" data-view="home" data-close aria-label="Zidden — на главную">
+    <span class="logo-box" aria-hidden="true">
+      <span class="logo-z">字</span>
+      <svg class="logo-wave" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10 Q 9 2 16 10 T 30 10 T 44 10 T 58 10 T 72 10 T 86 10 T 100 10 T 114 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span class="logo-z">典</span>
+    </span>
+    <span class="logo-text"><span class="logo-name">Zidden</span><span class="logo-sub">мой китайский словарь</span></span>
+  </a>
+  <div class="search">
+    <label class="vh" for="q">Поиск</label>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Иероглиф, пиньинь или по-русски">
+    <kbd class="search-key" aria-hidden="true">/</kbd>
+    <button type="button" class="icon-btn search-close" id="searchClose" aria-label="Закрыть поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="top-tools">
+    <button type="button" class="icon-btn" id="themeBtn" aria-label="Тёмная тема" aria-pressed="false" title="Тёмная тема"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button>
+    <button type="button" class="icon-btn" id="searchBtn" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+    <button type="button" class="icon-btn" id="menuBtn" aria-label="Разделы и фильтры" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="side" id="side" aria-label="Разделы и фильтры">
+    <div class="side-head">
+      <span class="side-brand"><b>Zidden</b> мой китайский словарь</span>
+      <button type="button" class="icon-btn" data-nav-close aria-label="Закрыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="side-block">
+      <div class="views" id="views0"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Словарь</h2>
+      <div class="views" id="views" role="tablist" aria-label="Порядок слов"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Учить</h2>
+      <div class="views" id="views3" role="tablist" aria-label="Тренажёр"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Справочник</h2>
+      <div class="views" id="views2" role="tablist" aria-label="Справочник"></div>
+    </div>
+    <div class="side-block filters">
+      <h2 class="side-h">Показывать</h2>
+      <label class="check"><input type="checkbox" id="onlyMy"> только из моей тетради</label>
+      <label class="check"><input type="checkbox" id="showParts" checked> разбор по иероглифам в списке</label>
+      <label class="sel">Уровень HSK
+        <select id="hsk">
+          <option value="">все слова</option>
+          <option value="1">HSK 1</option>
+          <option value="2">HSK 2</option>
+          <option value="3">HSK 3</option>
+          <option value="4">HSK 4 и выше</option>
+          <option value="0">вне HSK</option>
+        </select>
+      </label>
+    </div>
+    <p class="side-stats" id="stats"></p>
+  </nav>
+
+  <main class="page" id="list" tabindex="-1"><article class="seo"><h1>Погода и температура: 二十度, 零下十度</h1><p>Градусы — 度. Число с 度 само служит сказуемым, как возраст: 今天二十度 — «сегодня двадцать градусов», без 是. Ниже нуля — 零下.</p><p>(Когда / где) + (气温) + (零下) + Число + 度</p><table><tr><td>По-китайски</td><td>Перевод</td></tr><tr><td>今天二十五度。</td><td>Сегодня двадцать пять градусов (тепла).</td></tr><tr><td>今天零下二十度。</td><td>Сегодня минус двадцать.</td></tr><tr><td>外面零度。</td><td>На улице ноль градусов.</td></tr><tr><td>今天气温十八度。</td><td>Сегодня температура воздуха восемнадцать градусов.</td></tr><tr><td>明天二十度左右。</td><td>Завтра около двадцати градусов.</td></tr><tr><td>北京冬天零下十度左右。</td><td>В Пекине зимой около минус десяти.</td></tr><tr><td>今天零下十七度。</td><td>Сегодня минус семнадцать.</td></tr><tr><td>新西伯利亚冬天零下三十度左右。</td><td>В Новосибирске зимой около минус тридцати.</td></tr><tr><td>今天不冷不热。</td><td>Сегодня ни холодно, ни жарко.</td></tr></table><h2>Как спросить</h2><p><b>今天多少度？</b> — сколько сегодня градусов?</p><p><b>外面几度？</b> — сколько на улице? (几 — когда ждут небольшое число)</p><p><b>今天天气怎么样？</b> — какая сегодня погода? — 今天很冷，零下十五度。</p><p>Про погоду ещё говорят: 晴天 — ясно, 下雨 — идёт дождь, 下雪 — идёт снег, 雨夹雪 — дождь со снегом, 刮风 — ветрено.</p><h2>Тонкости</h2><p><b>零下</b> («ниже нуля») ставят <b>перед</b> числом: 零下五度 — минус пять. «Плюс» обычно не говорят: 五度 и так значит пять тепла. Для контраста можно сказать 零上五度.</p><p><b>左右</b> («около») — <b>после</b> числа с 度: 三十度左右 — около тридцати градусов.</p><p>Диапазон — через 到: 二十到二十五度 — от двадцати до двадцати пяти. В прогнозе: 最高气温三十度，最低气温二十度 — днём до 30, ночью до 20.</p><p>Дробные — через 点: 三十六点六度 — 36,6 (температура тела).</p><p>«Два градуса» в разговоре — 两度, как 两个; в прогнозах слышно и 二度.</p><p><b>摄氏度</b> — «градус Цельсия», так читают значок ℃ в официальном тексте: 25℃ = 二十五摄氏度. В разговоре — просто 度.</p><p><b>气温</b> — температура воздуха (погода), <b>温度</b> — температура вообще: 水的温度 — температура воды.</p><p>Сравнить: 今天比昨天冷五度 — сегодня на пять градусов холоднее, чем вчера.</p><p>Слово «градус» не пропускают: <s title="неправильно">今天二十</s> → 今天二十度.</p><p>Сказать, жарко или холодно, — через прилагательное: 今天很热, 今天有点儿冷 (см. правило «Насколько: 很, 非常, 太…»).</p><h2>Слова к правилу</h2><p><a href="/w/du4/">度</a> <a href="/w/lingxia/">零下</a> <a href="/w/qiwen/">气温</a> <a href="/w/wendu/">温度</a> <a href="/w/sheshidu/">摄氏度</a> <a href="/w/zuoyou/">左右</a> <a href="/w/duoshao/">多少</a> <a href="/w/ji/">几</a> <a href="/w/ling/">零</a> <a href="/w/leng/">冷</a> <a href="/w/re/">热</a> <a href="/w/tianqi/">天气</a> <a href="/w/qingtian/">晴天</a> <a href="/w/guafeng/">刮风</a> <a href="/w/bulengbure/">不冷不热</a></p></article></main>
+</div>
+
+<div class="nav-backdrop" id="navBackdrop" hidden></div>
+<div class="sheet-backdrop" id="backdrop" hidden></div>
+<aside class="sheet" id="entry" role="dialog" aria-modal="true" aria-labelledby="entry-title" hidden></aside>
+
+<div class="jump" id="jump" aria-label="Прокрутка">
+  <button type="button" class="jump-btn" id="jumpUp" aria-label="Наверх" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+  <button type="button" class="jump-btn" id="jumpDown" aria-label="В самый низ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
+<script src="data/categories.js?v=85db22da"></script>
+<script src="data/chars.js?v=ae4ae497"></script>
+<script src="data/words.js?v=58e1c992"></script>
+<script src="data/groups.js?v=4b81d4ce"></script>
+<script src="data/rules.js?v=a84e1c1c"></script>
+<script src="data/audio.js?v=474b0cdc"></script>
+<script src="data/radicals.js?v=0bee4f09"></script>
+<script src="data/chengyu.js?v=ac2dc432"></script>
+<script src="data/sounds.js?v=1c934381"></script>
+<script src="data/exams.js?v=6b3017a0"></script>
+<script src="js/exam.js?v=aa17bd48"></script>
+<script src="js/trainer.js?v=641e7b9e"></script>
+<script src="js/app.js?v=0e0ab75a"></script>
+
+</body>
+</html>

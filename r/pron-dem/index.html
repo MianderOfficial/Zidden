@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<script>window.ZPAGE={"hash": "#r=pron-dem"};if(ZPAGE.hash&&!location.hash)history.replaceState(null,"",location.pathname+location.search+ZPAGE.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Указательные 这, 那 и вопросительное 哪 — правило китайского языка | Zidden</title>
+<meta name="description" content="这 — близко к говорящему, 那 — дальше или вне поля зрения, 哪 — «какой из?». От них образуется целая семья слов: «эти», «здесь», «так», «такой».">
+<link rel="canonical" href="https://zidden.ru/r/pron-dem/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Zidden">
+<meta property="og:title" content="Указательные 这, 那 и вопросительное 哪 — правило китайского языка | Zidden">
+<meta property="og:description" content="这 — близко к говорящему, 那 — дальше или вне поля зрения, 哪 — «какой из?». От них образуется целая семья слов: «эти», «здесь», «так», «такой».">
+<meta property="og:url" content="https://zidden.ru/r/pron-dem/">
+<meta property="og:locale" content="ru_RU">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:image" content="https://zidden.ru/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/lxgwwenkaigbscreen.css">
+<link rel="stylesheet" href="css/style.css?v=927e2ba5">
+<meta name="theme-color" content="#e9edf4">
+<script>
+  // Вход через Яндекс: Яндекс возвращает на zidden.ru/#access_token=…. Забираем токен до запуска сайта
+  // и сразу стираем его из адреса, чтобы он не попал в историю браузера и в ссылки.
+  (function () { var h = location.hash;
+    if (h.indexOf("access_token=") < 0 && h.indexOf("error=") < 0) return;
+    var p = {}; h.slice(1).split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) p[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
+    try { sessionStorage.setItem("zidian.ydAuth", JSON.stringify(p)); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search); })();
+</script>
+<script>
+  // тема ставится до отрисовки, чтобы страница не мигала белым
+  (function () { var t = null; try { t = JSON.parse(localStorage.getItem("zidian.theme")); } catch (e) {}
+    if (t !== "dark" && t !== "light") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t; })();
+</script>
+</head>
+<body>
+<a class="skip" href="#list">К списку слов</a>
+
+<header class="top">
+  <a class="logo" href="#" data-view="home" data-close aria-label="Zidden — на главную">
+    <span class="logo-box" aria-hidden="true">
+      <span class="logo-z">字</span>
+      <svg class="logo-wave" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10 Q 9 2 16 10 T 30 10 T 44 10 T 58 10 T 72 10 T 86 10 T 100 10 T 114 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span class="logo-z">典</span>
+    </span>
+    <span class="logo-text"><span class="logo-name">Zidden</span><span class="logo-sub">мой китайский словарь</span></span>
+  </a>
+  <div class="search">
+    <label class="vh" for="q">Поиск</label>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Иероглиф, пиньинь или по-русски">
+    <kbd class="search-key" aria-hidden="true">/</kbd>
+    <button type="button" class="icon-btn search-close" id="searchClose" aria-label="Закрыть поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="top-tools">
+    <button type="button" class="icon-btn" id="themeBtn" aria-label="Тёмная тема" aria-pressed="false" title="Тёмная тема"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button>
+    <button type="button" class="icon-btn" id="searchBtn" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+    <button type="button" class="icon-btn" id="menuBtn" aria-label="Разделы и фильтры" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="side" id="side" aria-label="Разделы и фильтры">
+    <div class="side-head">
+      <span class="side-brand"><b>Zidden</b> мой китайский словарь</span>
+      <button type="button" class="icon-btn" data-nav-close aria-label="Закрыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="side-block">
+      <div class="views" id="views0"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Словарь</h2>
+      <div class="views" id="views" role="tablist" aria-label="Порядок слов"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Учить</h2>
+      <div class="views" id="views3" role="tablist" aria-label="Тренажёр"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Справочник</h2>
+      <div class="views" id="views2" role="tablist" aria-label="Справочник"></div>
+    </div>
+    <div class="side-block filters">
+      <h2 class="side-h">Показывать</h2>
+      <label class="check"><input type="checkbox" id="onlyMy"> только из моей тетради</label>
+      <label class="check"><input type="checkbox" id="showParts" checked> разбор по иероглифам в списке</label>
+      <label class="sel">Уровень HSK
+        <select id="hsk">
+          <option value="">все слова</option>
+          <option value="1">HSK 1</option>
+          <option value="2">HSK 2</option>
+          <option value="3">HSK 3</option>
+          <option value="4">HSK 4 и выше</option>
+          <option value="0">вне HSK</option>
+        </select>
+      </label>
+    </div>
+    <p class="side-stats" id="stats"></p>
+  </nav>
+
+  <main class="page" id="list" tabindex="-1"><article class="seo"><h1>Указательные 这, 那 и вопросительное 哪</h1><p>这 — близко к говорящему, 那 — дальше или вне поля зрения, 哪 — «какой из?». От них образуется целая семья слов: «эти», «здесь», «так», «такой».</p><table><tr><td>Что</td><td>Близко 这</td><td>Далеко 那</td><td>Вопрос</td></tr><tr><td>один предмет</td><td>这个 — этот</td><td>那个 — тот</td><td>哪个 — который?</td></tr><tr><td>несколько</td><td>这些 — эти</td><td>那些 — те</td><td>哪些 — которые?</td></tr><tr><td>место</td><td>这儿 / 这里 — здесь</td><td>那儿 / 那里 — там</td><td>哪儿 / 哪里 — где?</td></tr><tr><td>как, настолько</td><td>这么 — так, настолько</td><td>那么 — так, настолько</td><td>怎么 — как?</td></tr><tr><td>какой, каким образом</td><td>这样 — такой, вот так</td><td>那样 — такой, так</td><td>怎么样 — какой? как?</td></tr><tr><td>время</td><td>这时候 — сейчас, в этот момент</td><td>那时候 — тогда</td><td>什么时候 — когда?</td></tr></table><h2>这些 и 那些 — «эти» и «те»</h2><p>些 делает слово множественным. Счётное слово после 这些 / 那些 не нужно.</p><p><span lang="zh-Hans">这些书是我的。</span> — Эти книги мои.</p><p><span lang="zh-Hans">那些人是谁？</span> — Кто те люди?</p><p><span lang="zh-Hans">你要哪些？</span> — Какие (из них) тебе нужны?</p><p><span lang="zh-Hans">这些苹果很好吃。</span> — Эти яблоки очень вкусные.</p><p>С числом снова нужно счётное слово, а 些 уходит: 这三本书 — эти три книги.</p><p>Само 一些 — «несколько, немного»: 一些水果 — немного фруктов.</p><h2>这么 и 这样</h2><p>这么 / 那么 стоят перед прилагательным: «так, настолько» — 今天这么冷！ Сегодня так холодно!</p><p>这样 / 那样 — «такой, вот так»: 你应该这样写。 Писать надо вот так.</p><h2>Одно слово — один предмет</h2><p>Перед существительным в единственном числе нужно счётное слово: 这本书, 那个人, 哪个老师?</p><p>哪儿 и 哪里 — синонимы. Формы с 儿 — северное, пекинское произношение, формы с 里 более характерны для юга Китая.</p><p>那 nà (тот) и 哪 nǎ (какой?) различаются только тоном и ключом 口 слева.</p><h2>Почему 哪国人</h2><p>哪 предполагает выбор из известного набора вариантов. Стран в мире определённое число, поэтому «из какой ты страны?» — 你是哪国人？</p><p><span lang="zh-Hans">你是哪国人？— 我是俄罗斯人。</span> — Из какой ты страны? — Я из России.</p><p><span lang="zh-Hans">这是我的书。</span> — Это моя книга.</p><p><span lang="zh-Hans">那个人是谁？</span> — Кто тот человек?</p><p><span lang="zh-Hans">你住在哪儿？</span> — Где ты живёшь?</p><p><s title="неправильно">这些本书</s> → 这些书: после 些 счётное слово не ставят.</p><h2>Слова к правилу</h2><p><a href="/w/zhe/">这</a> <a href="/w/na/">那</a> <a href="/w/na3/">哪</a> <a href="/w/zhege/">这个</a> <a href="/w/nage/">那个</a> <a href="/w/na3ge5/">哪个</a> <a href="/w/zhexie/">这些</a> <a href="/w/naxie/">那些</a> <a href="/w/na3xie1/">哪些</a> <a href="/w/zher/">这儿</a> <a href="/w/nar/">那儿</a> <a href="/w/na3r5/">哪儿</a> <a href="/w/zheli/">这里</a> <a href="/w/nali/">那里</a> <a href="/w/na3li5/">哪里</a> <a href="/w/zheme/">这么</a> <a href="/w/name/">那么</a> <a href="/w/zenme/">怎么</a> <a href="/w/zheyang/">这样</a> <a href="/w/nayang/">那样</a> <a href="/w/zenmeyang/">怎么样</a> <a href="/w/zheshihou/">这时候</a> <a href="/w/nashihou/">那时候</a> <a href="/w/shenmeshihou/">什么时候</a></p></article></main>
+</div>
+
+<div class="nav-backdrop" id="navBackdrop" hidden></div>
+<div class="sheet-backdrop" id="backdrop" hidden></div>
+<aside class="sheet" id="entry" role="dialog" aria-modal="true" aria-labelledby="entry-title" hidden></aside>
+
+<div class="jump" id="jump" aria-label="Прокрутка">
+  <button type="button" class="jump-btn" id="jumpUp" aria-label="Наверх" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+  <button type="button" class="jump-btn" id="jumpDown" aria-label="В самый низ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
+<script src="data/categories.js?v=85db22da"></script>
+<script src="data/chars.js?v=ae4ae497"></script>
+<script src="data/words.js?v=58e1c992"></script>
+<script src="data/groups.js?v=4b81d4ce"></script>
+<script src="data/rules.js?v=a84e1c1c"></script>
+<script src="data/audio.js?v=474b0cdc"></script>
+<script src="data/radicals.js?v=0bee4f09"></script>
+<script src="data/chengyu.js?v=ac2dc432"></script>
+<script src="data/sounds.js?v=1c934381"></script>
+<script src="data/exams.js?v=6b3017a0"></script>
+<script src="js/exam.js?v=aa17bd48"></script>
+<script src="js/trainer.js?v=641e7b9e"></script>
+<script src="js/app.js?v=0e0ab75a"></script>
+
+</body>
+</html>

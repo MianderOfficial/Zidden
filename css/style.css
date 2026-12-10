@@ -1213,3 +1213,5 @@ s.wrong a.lk { color: inherit; border-bottom: 0; text-decoration: inherit; }
 .pal-c .py { min-width: 3.8em; }
 .pal-d { color: var(--muted); }
 .pal-r { font-weight: 500; }
+/* текст статической страницы для поисковиков — виден долю секунды, пока не запустился сайт */
+.seo { line-height: 1.6; } .seo h1 { font-size: 30px; margin: 0 0 6px; } .seo table { border-collapse: collapse; } .seo td { border: 1px solid var(--rule); padding: 4px 8px; }

@@ -238,7 +238,8 @@
     { id: "sounds", title: "Звуки и Палладий", ref: true }
   ];
   const state = {
-    view: "home",  // при входе на сайт всегда открывается главная
+    // при входе на сайт открывается главная; статические страницы разделов (/rules/, /chengyu/…) сразу открывают свой раздел
+    view: (window.ZPAGE && window.ZPAGE.view) || "home",
     onlyMy: store.get("onlyMy", false),
     showParts: store.get("showParts", true),
     hsk: store.get("hsk", ""),
@@ -1595,6 +1596,14 @@
     else closeEntry();
   }
   window.addEventListener("hashchange", route);
+  // На статических страницах (/w/…/, /r/…/) стоит <base href="/">, и ссылка «#w=…» вела бы на главную с перезагрузкой.
+  // Перехватываем такие ссылки и меняем только хеш — карточка открывается тут же, как на главной.
+  if (document.querySelector("base")) document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (!a || a.getAttribute("href") === "#" || a.hasAttribute("data-goto-cat") || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    location.hash = a.getAttribute("href");
+  }, true);
   window.addEventListener("popstate", route);
   // ================= телефон: шапка с поиском и шторка с разделами =================
   const topEl = $(".top"), side = $("#side"), menuBtn = $("#menuBtn"), navBackdrop = $("#navBackdrop");

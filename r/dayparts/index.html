@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<script>window.ZPAGE={"hash": "#r=dayparts"};if(ZPAGE.hash&&!location.hash)history.replaceState(null,"",location.pathname+location.search+ZPAGE.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Части суток: утро, вечер и пять разных «ночей» — правило китайского языка | Zidden</title>
+<meta name="description" content="Перед временем ставят название части суток — иначе 八点 может быть и 8 утра, и 8 вечера. Для ночи в китайском несколько слов, и они не взаимозаменяемы.">
+<link rel="canonical" href="https://zidden.ru/r/dayparts/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Zidden">
+<meta property="og:title" content="Части суток: утро, вечер и пять разных «ночей» — правило китайского языка | Zidden">
+<meta property="og:description" content="Перед временем ставят название части суток — иначе 八点 может быть и 8 утра, и 8 вечера. Для ночи в китайском несколько слов, и они не взаимозаменяемы.">
+<meta property="og:url" content="https://zidden.ru/r/dayparts/">
+<meta property="og:locale" content="ru_RU">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:image" content="https://zidden.ru/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/lxgwwenkaigbscreen.css">
+<link rel="stylesheet" href="css/style.css?v=927e2ba5">
+<meta name="theme-color" content="#e9edf4">
+<script>
+  // Вход через Яндекс: Яндекс возвращает на zidden.ru/#access_token=…. Забираем токен до запуска сайта
+  // и сразу стираем его из адреса, чтобы он не попал в историю браузера и в ссылки.
+  (function () { var h = location.hash;
+    if (h.indexOf("access_token=") < 0 && h.indexOf("error=") < 0) return;
+    var p = {}; h.slice(1).split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) p[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
+    try { sessionStorage.setItem("zidian.ydAuth", JSON.stringify(p)); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search); })();
+</script>
+<script>
+  // тема ставится до отрисовки, чтобы страница не мигала белым
+  (function () { var t = null; try { t = JSON.parse(localStorage.getItem("zidian.theme")); } catch (e) {}
+    if (t !== "dark" && t !== "light") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t; })();
+</script>
+</head>
+<body>
+<a class="skip" href="#list">К списку слов</a>
+
+<header class="top">
+  <a class="logo" href="#" data-view="home" data-close aria-label="Zidden — на главную">
+    <span class="logo-box" aria-hidden="true">
+      <span class="logo-z">字</span>
+      <svg class="logo-wave" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10 Q 9 2 16 10 T 30 10 T 44 10 T 58 10 T 72 10 T 86 10 T 100 10 T 114 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span class="logo-z">典</span>
+    </span>
+    <span class="logo-text"><span class="logo-name">Zidden</span><span class="logo-sub">мой китайский словарь</span></span>
+  </a>
+  <div class="search">
+    <label class="vh" for="q">Поиск</label>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Иероглиф, пиньинь или по-русски">
+    <kbd class="search-key" aria-hidden="true">/</kbd>
+    <button type="button" class="icon-btn search-close" id="searchClose" aria-label="Закрыть поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="top-tools">
+    <button type="button" class="icon-btn" id="themeBtn" aria-label="Тёмная тема" aria-pressed="false" title="Тёмная тема"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button>
+    <button type="button" class="icon-btn" id="searchBtn" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+    <button type="button" class="icon-btn" id="menuBtn" aria-label="Разделы и фильтры" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="side" id="side" aria-label="Разделы и фильтры">
+    <div class="side-head">
+      <span class="side-brand"><b>Zidden</b> мой китайский словарь</span>
+      <button type="button" class="icon-btn" data-nav-close aria-label="Закрыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="side-block">
+      <div class="views" id="views0"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Словарь</h2>
+      <div class="views" id="views" role="tablist" aria-label="Порядок слов"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Учить</h2>
+      <div class="views" id="views3" role="tablist" aria-label="Тренажёр"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Справочник</h2>
+      <div class="views" id="views2" role="tablist" aria-label="Справочник"></div>
+    </div>
+    <div class="side-block filters">
+      <h2 class="side-h">Показывать</h2>
+      <label class="check"><input type="checkbox" id="onlyMy"> только из моей тетради</label>
+      <label class="check"><input type="checkbox" id="showParts" checked> разбор по иероглифам в списке</label>
+      <label class="sel">Уровень HSK
+        <select id="hsk">
+          <option value="">все слова</option>
+          <option value="1">HSK 1</option>
+          <option value="2">HSK 2</option>
+          <option value="3">HSK 3</option>
+          <option value="4">HSK 4 и выше</option>
+          <option value="0">вне HSK</option>
+        </select>
+      </label>
+    </div>
+    <p class="side-stats" id="stats"></p>
+  </nav>
+
+  <main class="page" id="list" tabindex="-1"><article class="seo"><h1>Части суток: утро, вечер и пять разных «ночей»</h1><p>Перед временем ставят название части суток — иначе 八点 может быть и 8 утра, и 8 вечера. Для ночи в китайском несколько слов, и они не взаимозаменяемы.</p><table><tr><td>Слово</td><td>Пиньинь</td><td>Примерно</td><td>Когда говорят</td></tr><tr><td>凌晨</td><td>língchén</td><td>0:00–5:00</td><td>перед часами глубокой ночи: 凌晨三点 — три часа ночи</td></tr><tr><td>早上 / 早晨</td><td>zǎoshang / zǎochen</td><td>5:00–9:00</td><td>утро; 早晨 чуть книжнее и раньше</td></tr><tr><td>上午</td><td>shàngwǔ</td><td>9:00–12:00</td><td>первая половина дня, «до обеда»</td></tr><tr><td>中午</td><td>zhōngwǔ</td><td>11:00–13:00</td><td>обеденное время, полдень</td></tr><tr><td>下午</td><td>xiàwǔ</td><td>12:00–18:00</td><td>вторая половина дня, «после обеда»</td></tr><tr><td>傍晚</td><td>bàngwǎn</td><td>17:00–19:00</td><td>закат, когда темнеет</td></tr><tr><td>黄昏</td><td>huánghūn</td><td>закат</td><td>то же, что 傍晚, но книжно и поэтично</td></tr><tr><td>晚上</td><td>wǎnshang</td><td>18:00–24:00</td><td>вечер; в быту — и поздний вечер, и ночь до сна</td></tr><tr><td>白天</td><td>báitiān</td><td>светло</td><td>«днём» в противовес ночи</td></tr></table><h2>Какую «ночь» выбрать</h2><table><tr><td>Слово</td><td>Смысл</td><td>Пример</td></tr><tr><td>晚上</td><td>вечер и ночь до сна — самое частое слово</td><td>今天晚上我在家。 Сегодня вечером я дома.</td></tr><tr><td>夜里</td><td>ночь, когда все спят; без точного часа</td><td>他夜里不睡觉。 Он ночью не спит.</td></tr><tr><td>半夜</td><td>посреди ночи — когда это неожиданно или неудобно</td><td>他半夜给我打电话。 Он позвонил мне среди ночи.</td></tr><tr><td>深夜</td><td>глубокая, поздняя ночь; книжнее</td><td>他工作到深夜。 Он работал до глубокой ночи.</td></tr><tr><td>凌晨</td><td>ночь ближе к утру; с часами 0–5</td><td>凌晨两点 — два часа ночи</td></tr><tr><td>午夜</td><td>ровно полночь, 00:00; книжное</td><td>午夜十二点 — ровно в полночь</td></tr><tr><td>夜晚</td><td>ночь как время суток; в текстах и песнях</td><td>夏天的夜晚 — летние ночи</td></tr></table><p>С точным временем после полуночи обычно говорят 凌晨: 凌晨一点 — час ночи. В разговоре можно услышать и 夜里一点, а 晚上一点 — редко: это уже не вечер.</p><p>До полуночи — 晚上: 晚上十一点 — одиннадцать вечера.</p><p>晚上好 — «добрый вечер». «Спокойной ночи» — 晚安 wǎn&#x27;ān, тоже с 晚.</p><p><span lang="zh-Hans">我晚上十点睡觉。</span> — Я ложусь спать в десять вечера.</p><p><span lang="zh-Hans">他半夜给我打电话。</span> — Он позвонил мне среди ночи.</p><p><span lang="zh-Hans">我凌晨两点才睡觉。</span> — Я лёг спать только в два часа ночи.</p><p>Границы примерные и пересекаются — так же, как у русских «вечер» и «ночь».</p><p>Порядок — от большего к меньшему: 明天下午三点 (завтра в 3 часа дня), а не <s title="неправильно">三点下午明天</s>.</p><h2>Слова к правилу</h2><p><a href="/w/lingchen/">凌晨</a> <a href="/w/zaoshang/">早上</a> <a href="/w/zaochen/">早晨</a> <a href="/w/shangwu/">上午</a> <a href="/w/zhongwu/">中午</a> <a href="/w/xiawu/">下午</a> <a href="/w/bangwan/">傍晚</a> <a href="/w/huanghun/">黄昏</a> <a href="/w/wanshang/">晚上</a> <a href="/w/yeli/">夜里</a> <a href="/w/banye/">半夜</a> <a href="/w/shenye/">深夜</a> <a href="/w/wuye/">午夜</a> <a href="/w/yewan/">夜晚</a> <a href="/w/baitian/">白天</a></p></article></main>
+</div>
+
+<div class="nav-backdrop" id="navBackdrop" hidden></div>
+<div class="sheet-backdrop" id="backdrop" hidden></div>
+<aside class="sheet" id="entry" role="dialog" aria-modal="true" aria-labelledby="entry-title" hidden></aside>
+
+<div class="jump" id="jump" aria-label="Прокрутка">
+  <button type="button" class="jump-btn" id="jumpUp" aria-label="Наверх" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+  <button type="button" class="jump-btn" id="jumpDown" aria-label="В самый низ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
+<script src="data/categories.js?v=85db22da"></script>
+<script src="data/chars.js?v=ae4ae497"></script>
+<script src="data/words.js?v=58e1c992"></script>
+<script src="data/groups.js?v=4b81d4ce"></script>
+<script src="data/rules.js?v=a84e1c1c"></script>
+<script src="data/audio.js?v=474b0cdc"></script>
+<script src="data/radicals.js?v=0bee4f09"></script>
+<script src="data/chengyu.js?v=ac2dc432"></script>
+<script src="data/sounds.js?v=1c934381"></script>
+<script src="data/exams.js?v=6b3017a0"></script>
+<script src="js/exam.js?v=aa17bd48"></script>
+<script src="js/trainer.js?v=641e7b9e"></script>
+<script src="js/app.js?v=0e0ab75a"></script>
+
+</body>
+</html>

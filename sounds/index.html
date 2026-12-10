@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<script>window.ZPAGE={"view": "sounds"};if(ZPAGE.hash&&!location.hash)history.replaceState(null,"",location.pathname+location.search+ZPAGE.hash);</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Инициали и финали китайского, таблица Палладия | Zidden</title>
+<meta name="description" content="Как произносить китайские инициали и финали, и таблица Палладия: русская запись всех слогов пиньиня. Каждый слог можно послушать.">
+<link rel="canonical" href="https://zidden.ru/sounds/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Zidden">
+<meta property="og:title" content="Инициали и финали китайского, таблица Палладия | Zidden">
+<meta property="og:description" content="Как произносить китайские инициали и финали, и таблица Палладия: русская запись всех слогов пиньиня. Каждый слог можно послушать.">
+<meta property="og:url" content="https://zidden.ru/sounds/">
+<meta property="og:locale" content="ru_RU">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta property="og:image" content="https://zidden.ru/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.7.0/lxgwwenkaigbscreen.css">
+<link rel="stylesheet" href="css/style.css?v=927e2ba5">
+<meta name="theme-color" content="#e9edf4">
+<script>
+  // Вход через Яндекс: Яндекс возвращает на zidden.ru/#access_token=…. Забираем токен до запуска сайта
+  // и сразу стираем его из адреса, чтобы он не попал в историю браузера и в ссылки.
+  (function () { var h = location.hash;
+    if (h.indexOf("access_token=") < 0 && h.indexOf("error=") < 0) return;
+    var p = {}; h.slice(1).split("&").forEach(function (kv) { var i = kv.indexOf("="); if (i > 0) p[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1)); });
+    try { sessionStorage.setItem("zidian.ydAuth", JSON.stringify(p)); } catch (e) {}
+    history.replaceState(null, "", location.pathname + location.search); })();
+</script>
+<script>
+  // тема ставится до отрисовки, чтобы страница не мигала белым
+  (function () { var t = null; try { t = JSON.parse(localStorage.getItem("zidian.theme")); } catch (e) {}
+    if (t !== "dark" && t !== "light") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t; })();
+</script>
+</head>
+<body>
+<a class="skip" href="#list">К списку слов</a>
+
+<header class="top">
+  <a class="logo" href="#" data-view="home" data-close aria-label="Zidden — на главную">
+    <span class="logo-box" aria-hidden="true">
+      <span class="logo-z">字</span>
+      <svg class="logo-wave" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10 Q 9 2 16 10 T 30 10 T 44 10 T 58 10 T 72 10 T 86 10 T 100 10 T 114 10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span class="logo-z">典</span>
+    </span>
+    <span class="logo-text"><span class="logo-name">Zidden</span><span class="logo-sub">мой китайский словарь</span></span>
+  </a>
+  <div class="search">
+    <label class="vh" for="q">Поиск</label>
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Иероглиф, пиньинь или по-русски">
+    <kbd class="search-key" aria-hidden="true">/</kbd>
+    <button type="button" class="icon-btn search-close" id="searchClose" aria-label="Закрыть поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="top-tools">
+    <button type="button" class="icon-btn" id="themeBtn" aria-label="Тёмная тема" aria-pressed="false" title="Тёмная тема"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button>
+    <button type="button" class="icon-btn" id="searchBtn" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+    <button type="button" class="icon-btn" id="menuBtn" aria-label="Разделы и фильтры" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="side" id="side" aria-label="Разделы и фильтры">
+    <div class="side-head">
+      <span class="side-brand"><b>Zidden</b> мой китайский словарь</span>
+      <button type="button" class="icon-btn" data-nav-close aria-label="Закрыть меню"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="side-block">
+      <div class="views" id="views0"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Словарь</h2>
+      <div class="views" id="views" role="tablist" aria-label="Порядок слов"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Учить</h2>
+      <div class="views" id="views3" role="tablist" aria-label="Тренажёр"></div>
+    </div>
+    <div class="side-block">
+      <h2 class="side-h">Справочник</h2>
+      <div class="views" id="views2" role="tablist" aria-label="Справочник"></div>
+    </div>
+    <div class="side-block filters">
+      <h2 class="side-h">Показывать</h2>
+      <label class="check"><input type="checkbox" id="onlyMy"> только из моей тетради</label>
+      <label class="check"><input type="checkbox" id="showParts" checked> разбор по иероглифам в списке</label>
+      <label class="sel">Уровень HSK
+        <select id="hsk">
+          <option value="">все слова</option>
+          <option value="1">HSK 1</option>
+          <option value="2">HSK 2</option>
+          <option value="3">HSK 3</option>
+          <option value="4">HSK 4 и выше</option>
+          <option value="0">вне HSK</option>
+        </select>
+      </label>
+    </div>
+    <p class="side-stats" id="stats"></p>
+  </nav>
+
+  <main class="page" id="list" tabindex="-1"><article class="seo"><h1>Звуки и Палладий</h1><p>Как произносить китайские инициали и финали, и таблица Палладия: русская запись всех слогов пиньиня. Каждый слог можно послушать.</p><h2>Инициали</h2><h3>Губные</h3><ul><li><b>b</b> — Как русское «п», но без выдоха воздуха, поэтому на слух ближе к «б». Голос при этом не включается — настоящего звонкого «б» в китайском нет.</li><li><b>p</b> — Тоже «п», но с сильным выдохом: поднесите ладонь ко рту — должна почувствоваться струя воздуха, как «пх».</li><li><b>m</b> — Русское «м».</li><li><b>f</b> — Русское «ф», чуть протяжнее.</li></ul><h3>Переднеязычные</h3><ul><li><b>d</b> — Как «т» без придыхания, почти «д». Кончик языка — у бугорка за зубами, а не на самих зубах.</li><li><b>t</b> — «т» с сильным выдохом, как «тх».</li><li><b>n</b> — Как русское «н», но язык касается бугорка за зубами только кончиком.</li><li><b>l</b> — Как русское «л», но легче: касается только кончик языка, сам язык зубов почти не трогает. Не путайте с n.</li></ul><h3>Заднеязычные</h3><ul><li><b>g</b> — Как «к» без придыхания, почти «г».</li><li><b>k</b> — «к» с сильным выдохом, как «кх».</li><li><b>h</b> — Как русское «х», но мягче и глубже, с лёгким хрипом в горле.</li></ul><h3>Нёбные</h3><ul><li><b>j</b> — Мягкое «цзь» без придыхания: среднее между «дзь» и «ть».</li><li><b>q</b> — Как j, но с сильным выдохом: «ць» с придыханием.</li><li><b>x</b> — Мягкое «сь» с лёгким шипящим призвуком, как в «сила», произнесённом почти шёпотом.</li></ul><h3>Ретрофлексные</h3><ul><li><b>zh</b> — Твёрдое «дж» без придыхания, язык загнут.</li><li><b>ch</b> — Как zh, но с сильным выдохом: твёрдое «ч».</li><li><b>sh</b> — Твёрдое «ш», кончик языка загнут сильнее, чем в русском.</li><li><b>r</b> — Между «ж» и английским r: язык как для «ш», но звук звонкий и без шипения. Подробнее — правило «Звук r».</li></ul><h3>Зубные</h3><ul><li><b>z</b> — Как «дз» без придыхания — звонкое «ц».</li><li><b>c</b> — «ц» с сильным выдохом.</li><li><b>s</b> — Твёрдое «с», как в «сук», чуть длиннее.</li></ul><h2>Финали</h2><h3>Простые</h3><ul><li><b>a</b> — Как русское «а», но язык чуть отодвинут назад, рот открыт шире. </li><li><b>o</b> — Как «о», но губы округлены сильнее, а кончик языка отодвинут назад. После b, p, m, f звучит почти как «уо». без инициали — wo (кроме междометия o)</li><li><b>e</b> — Звук между «э» и «ы»: губы не округлять, язык оттянуть назад. Русского аналога нет. </li><li><b>i</b> — Как русское «и», но предыдущий согласный не смягчает. После zh, ch, sh, r — твёрдое «ы»-подобное продолжение согласного, после z, c, s — короткое «ы». без инициали — yi</li><li><b>u</b> — Как русское «у», губы вытянуть. без инициали — wu</li><li><b>ü</b> — Русского аналога нет: скажите «и» и, не двигая языком, вытяните губы трубочкой, как для «у». после j, q, x пишется u без точек (ju, qu, xu); после l, n — ü (lü, nü); без инициали — yu</li><li><b>er</b> — «э» и сразу загнуть кончик языка вверх, как английское «er» в американском her. Подробнее — правило «Звук r». всегда без инициали</li></ul><h3>Сложные</h3><ul><li><b>ai</b> — Как «ай», «й» слабее русского. </li><li><b>ei</b> — Китайское e и короткое «й»: почти «эй». </li><li><b>ao</b> — Как «ао», второй звук между «о» и «у». </li><li><b>ou</b> — Как «оу», «у» короткое. </li><li><b>ia</b> — Как «я» после согласного. без инициали — ya</li><li><b>ie</b> — Как «е» в «лес», с коротким «и» в начале. без инициали — ye</li><li><b>ua</b> — «уа», «у» короче. без инициали — wa</li><li><b>uo</b> — «уо», «у» короче. без инициали — wo</li><li><b>üe</b> — ü и e: примерно «юэ». после j, q, x — ue (jue, xue); без инициали — yue</li><li><b>iao</b> — «яо», «и» в начале короткое. без инициали — yao</li><li><b>iou</b> — «йоу», но «о» почти не слышно. после согласного пишется iu (liu, jiu); без инициали — you</li><li><b>uai</b> — «уай». без инициали — wai</li><li><b>uei</b> — «уэй», «э» очень короткое. после согласного пишется ui (dui, gui); без инициали — wei</li></ul><h3>Носовые на -n</h3><ul><li><b>an</b> — Как «ань» без смягчения: «а» и чистое «н». </li><li><b>en</b> — Китайское e и «н»: почти «энь». </li><li><b>in</b> — «инь». без инициали — yin</li><li><b>ün</b> — ü и «н»: «юнь». после j, q, x — un (jun, qun, xun); без инициали — yun</li><li><b>ian</b> — «йэнь»: a здесь звучит как «э». без инициали — yan</li><li><b>uan</b> — «уань». без инициали — wan</li><li><b>üan</b> — ü + an: «юань», a ближе к «э». после j, q, x — uan (juan, quan, xuan); без инициали — yuan</li><li><b>uen</b> — «уэнь», «э» очень короткое. после согласного пишется un (dun, lun); без инициали — wen</li></ul><h3>Носовые на -ng</h3><ul><li><b>ang</b> — «а» и заднее «н». </li><li><b>eng</b> — китайское e и заднее «н». </li><li><b>ing</b> — «и» и заднее «н». без инициали — ying</li><li><b>ong</b> — «у» (почти «о») и заднее «н»: «ун». без инициали не бывает</li><li><b>iang</b> — «ян» с задним «н». без инициали — yang</li><li><b>uang</b> — «уан» с задним «н». без инициали — wang</li><li><b>ueng</b> — «уэн». С согласными не встречается. всегда пишется weng</li><li><b>iong</b> — «юн» с задним «н». без инициали — yong</li></ul><h2>Таблица Палладия</h2><h3>A</h3><p>a — а, ai — ай, an — ань, ang — ан, ao — ао</p><h3>B</h3><p>ba — ба, bai — бай, ban — бань, bang — бан, bao — бао, bei — бэй, ben — бэнь, beng — бэн, bi — би, bian — бянь, biao — бяо, bie — бе, bin — бинь, bing — бин, bo — бо, bu — бу</p><h3>C</h3><p>ca — ца, cai — цай, can — цань, cang — цан, cao — цао, ce — цэ, cen — цэнь, ceng — цэн, ci — цы, cong — цун, cou — цоу, cu — цу, cuan — цуань, cui — цуй, cun — цунь, cuo — цо</p><h3>CH</h3><p>cha — ча, chai — чай, chan — чань, chang — чан, chao — чао, che — чэ, chen — чэнь, cheng — чэн, chi — чи, chong — чун, chou — чоу, chu — чу, chua — чуа, chuai — чуай, chuan — чуань, chuang — чуан, chui — чуй, chun — чунь, chuo — чо</p><h3>D</h3><p>da — да, dai — дай, dan — дань, dang — дан, dao — дао, de — дэ, dei — дэй, deng — дэн, di — ди, dia — дя, dian — дянь, diao — дяо, die — де, ding — дин, diu — дю, dong — дун, dou — доу, du — ду, duan — дуань, dui — дуй, dun — дунь, duo — до</p><h3>E</h3><p>e — э, ei — эй, en — энь, eng — эн, er — эр</p><h3>F</h3><p>fa — фа, fan — фань, fang — фан, fei — фэй, fen — фэнь, feng — фэн, fo — фо, fou — фоу, fu — фу</p><h3>G</h3><p>ga — га, gai — гай, gan — гань, gang — ган, gao — гао, ge — гэ, gei — гэй, gen — гэнь, geng — гэн, gong — гун, gou — гоу, gu — гу, gua — гуа, guai — гуай, guan — гуань, guang — гуан, gui — гуй, gun — гунь, guo — го</p><h3>H</h3><p>ha — ха, hai — хай, han — хань, hang — хан, hao — хао, he — хэ, hei — хэй, hen — хэнь, heng — хэн, hong — хун, hou — хоу, hu — ху, hua — хуа, huai — хуай, huan — хуань, huang — хуан, hui — хуэй, hun — хунь, huo — хо</p><h3>J</h3><p>ji — цзи, jia — цзя, jian — цзянь, jiang — цзян, jiao — цзяо, jie — цзе, jin — цзинь, jing — цзин, jiong — цзюн, jiu — цзю, ju — цзюй, juan — цзюань, jue — цзюэ, jun — цзюнь</p><h3>K</h3><p>ka — ка, kai — кай, kan — кань, kang — кан, kao — као, ke — кэ, ken — кэнь, keng — кэн, kong — кун, kou — коу, ku — ку, kua — куа, kuai — куай, kuan — куань, kuang — куан, kui — куй, kun — кунь, kuo — ко</p><h3>L</h3><p>la — ла, lai — лай, lan — лань, lang — лан, lao — лао, le — лэ, lei — лэй, leng — лэн, li — ли, lia — ля, lian — лянь, liang — лян, liao — ляо, lie — ле, lin — линь, ling — лин, liu — лю, long — лун, lou — лоу, lu — лу, luan — луань, lun — лунь, luo — ло, lü — люй, lüe — люэ</p><h3>M</h3><p>ma — ма, mai — май, man — мань, mang — ман, mao — мао, me — мэ, mei — мэй, men — мэнь, meng — мэн, mi — ми, mian — мянь, miao — мяо, mie — ме, min — минь, ming — мин, miu — мю, mo — мо, mou — моу, mu — му</p><h3>N</h3><p>na — на, nai — най, nan — нань, nang — нан, nao — нао, ne — нэ, nei — нэй, nen — нэнь, neng — нэн, ni — ни, nian — нянь, niang — нян, niao — няо, nie — не, nin — нинь, ning — нин, niu — ню, nong — нун, nu — ну, nuan — нуань, nuo — но, nü — нюй, nüe — нюэ</p><h3>O</h3><p>o — о, ou — оу</p><h3>P</h3><p>pa — па, pai — пай, pan — пань, pang — пан, pao — пао, pei — пэй, pen — пэнь, peng — пэн, pi — пи, pian — пянь, piao — пяо, pie — пе, pin — пинь, ping — пин, po — по, pou — поу, pu — пу</p><h3>Q</h3><p>qi — ци, qia — ця, qian — цянь, qiang — цян, qiao — цяо, qie — це, qin — цинь, qing — цин, qiong — цюн, qiu — цю, qu — цюй, quan — цюань, que — цюэ, qun — цюнь</p><h3>R</h3><p>ran — жань, rang — жан, rao — жао, re — жэ, ren — жэнь, reng — жэн, ri — жи, rong — жун, rou — жоу, ru — жу, ruan — жуань, rui — жуй, run — жунь, ruo — жо</p><h3>S</h3><p>sa — са, sai — сай, san — сань, sang — сан, sao — сао, se — сэ, sen — сэнь, seng — сэн, si — сы, song — сун, sou — соу, su — су, suan — суань, sui — суй, sun — сунь, suo — со</p><h3>SH</h3><p>sha — ша, shai — шай, shan — шань, shang — шан, shao — шао, she — шэ, shei — шэй, shen — шэнь, sheng — шэн, shi — ши, shou — шоу, shu — шу, shua — шуа, shuai — шуай, shuan — шуань, shuang — шуан, shui — шуй, shun — шунь, shuo — шо</p><h3>T</h3><p>ta — та, tai — тай, tan — тань, tang — тан, tao — тао, te — тэ, teng — тэн, ti — ти, tian — тянь, tiao — тяо, tie — те, ting — тин, tong — тун, tou — тоу, tu — ту, tuan — туань, tui — туй, tun — тунь, tuo — то</p><h3>W</h3><p>wa — ва, wai — вай, wan — вань, wang — ван, wei — вэй, wen — вэнь, weng — вэн, wo — во, wu — у</p><h3>X</h3><p>xi — си, xia — ся, xian — сянь, xiang — сян, xiao — сяо, xie — се, xin — синь, xing — син, xiong — сюн, xiu — сю, xu — сюй, xuan — сюань, xue — сюэ, xun — сюнь</p><h3>Y</h3><p>ya — я, yan — янь, yang — ян, yao — яо, ye — е, yi — и, yin — инь, ying — ин, yong — юн, you — ю, yu — юй, yuan — юань, yue — юэ, yun — юнь</p><h3>Z</h3><p>za — цза, zai — цзай, zan — цзань, zang — цзан, zao — цзао, ze — цзэ, zei — цзэй, zen — цзэнь, zeng — цзэн, zi — цзы, zong — цзун, zou — цзоу, zu — цзу, zuan — цзуань, zui — цзуй, zun — цзунь, zuo — цзо</p><h3>ZH</h3><p>zha — чжа, zhai — чжай, zhan — чжань, zhang — чжан, zhao — чжао, zhe — чжэ, zhei — чжэй, zhen — чжэнь, zheng — чжэн, zhi — чжи, zhong — чжун, zhou — чжоу, zhu — чжу, zhua — чжуа, zhuai — чжуай, zhuan — чжуань, zhuang — чжуан, zhui — чжуй, zhun — чжунь, zhuo — чжо</p></article></main>
+</div>
+
+<div class="nav-backdrop" id="navBackdrop" hidden></div>
+<div class="sheet-backdrop" id="backdrop" hidden></div>
+<aside class="sheet" id="entry" role="dialog" aria-modal="true" aria-labelledby="entry-title" hidden></aside>
+
+<div class="jump" id="jump" aria-label="Прокрутка">
+  <button type="button" class="jump-btn" id="jumpUp" aria-label="Наверх" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
+  <button type="button" class="jump-btn" id="jumpDown" aria-label="В самый низ" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+</div>
+<script src="data/categories.js?v=85db22da"></script>
+<script src="data/chars.js?v=ae4ae497"></script>
+<script src="data/words.js?v=58e1c992"></script>
+<script src="data/groups.js?v=4b81d4ce"></script>
+<script src="data/rules.js?v=a84e1c1c"></script>
+<script src="data/audio.js?v=474b0cdc"></script>
+<script src="data/radicals.js?v=0bee4f09"></script>
+<script src="data/chengyu.js?v=ac2dc432"></script>
+<script src="data/sounds.js?v=1c934381"></script>
+<script src="data/exams.js?v=6b3017a0"></script>
+<script src="js/exam.js?v=aa17bd48"></script>
+<script src="js/trainer.js?v=641e7b9e"></script>
+<script src="js/app.js?v=0e0ab75a"></script>
+
+</body>
+</html>

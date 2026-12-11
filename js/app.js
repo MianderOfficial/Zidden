@@ -505,6 +505,21 @@
   }
   // ================= главная =================
   const GITHUB = "https://github.com/MianderOfficial/Zidden";
+  // Статус словаря: сколько слов каждого уровня HSK уже есть (HSK_STAT считает build.py по списку HSK 3.0, ред. 2026)
+  function homeStatus() {
+    const S = window.HSK_STAT;
+    if (!S) return "";
+    const rows = Object.keys(S).map(k => {
+      const [have, all] = S[k], pct = all ? Math.round(100 * have / all) : 0, full = have >= all;
+      return `<div class="st-row${full ? " st-full" : ""}"><span class="st-l">HSK ${k === "7" ? "7–9" : k}</span>` +
+        `<span class="st-bar" role="img" aria-label="${have} из ${all}"><span style="width:${Math.max(pct, have ? 1 : 0)}%"></span></span>` +
+        `<span class="st-n">${full ? "полностью" : `${have} из ${all}`}</span></div>`;
+    }).join("");
+    return `<section class="home-status" aria-labelledby="st-h"><h2 class="home-h" id="st-h">Что уже есть в словаре</h2>` +
+      `<p>Сейчас полностью собран <b>HSK 1</b>, а из остальных уровней — понемногу: слова, которые попались на занятиях. Словарь пополняется по мере того, как я сам прохожу новые иероглифы, следующим целиком будет HSK 2. Уровни — по новому стандарту HSK 3.0 (редакция 2026).</p>` +
+      `<div class="st-rows">${rows}</div>` +
+      `<button type="button" class="lk small st-go" data-view="hsk">Смотреть слова по уровням HSK</button></section>`;
+  }
   function viewHome() {
     // слово дня: одно и то же весь день, из тетради и с живой записью
     const pool = WORDS.filter(w => w.my && AW.has(w.h));
@@ -529,6 +544,7 @@
         `<div class="wod-body"><p class="wod-py"><span class="py">${esc(pyOf(w))}</span> ${sayBtn(w.h, w.p, w.h)}</p>` +
         `<p class="wod-r">${esc(w.r)}</p><a class="lk small" href="${href(w.h)}">Открыть карточку слова</a></div></div>` +
       `</section>` +
+      homeStatus() +
       `<section aria-labelledby="start-h"><h2 class="home-h" id="start-h">С чего начать</h2>` +
         `<div class="home-tiles">${tiles.map(([id, ch, t, d]) => n(id) ? `<button type="button" class="home-tile" data-view="${id}"><span class="ht-seal hz" aria-hidden="true">${ch}</span><span class="ht-t">${t}</span><span class="ht-d">${esc(d)}</span></button>` : "").join("")}</div>` +
         `<p class="home-search">Искать можно сразу, в поле наверху: иероглифом, пиньинем <span class="py">(xuexi, xuéxí, xue2xi2)</span> или по-русски<span class="kbd-hint">. Быстро перейти в поиск — клавиша <kbd>/</kbd></span>.</p>` +
@@ -984,21 +1000,34 @@
     const known = byH.has(s) || CH[s];
     return known ? `<a class="pc" href="${href(s)}">${esc(s)}</a>` : `<span class="pc">${esc(s)}</span>`;
   }
+  // Общая и полная форма глагола: 吃 ↔ 吃饭, 看 ↔ 看见 (данные из src/forms.txt)
+  function formsHTML(h, entries) {
+    const T = { vo: "глагол + «дежурное» дополнение", res: "глагол + результат" };
+    const lk = x => `<a href="${href(x)}">${esc(x)}</a>`;
+    const rule = ` <a class="lk" href="#r=verb-forms">Правило</a>`;
+    const me = entries.find(w => w.fb);
+    if (me) return `<p class="e-form"><span class="e-form-k">Общий глагол</span> ${lk(me.fb)} · полная форма: ${T[me.ft] || ""}.${rule}</p>`;
+    const fulls = [...new Set(WORDS.filter(w => w.fb === h).map(w => w.h))];
+    if (!fulls.length) return "";
+    return `<p class="e-form"><span class="e-form-k">Полная форма</span> ${fulls.map(lk).join(", ")} — так глагол обычно звучит без своего дополнения.${rule}</p>`;
+  }
   function combosHTML(h) {
     const list = WORDS.filter(w => w.h !== h && w.h.includes(h));
     const seen = new Set();
     const uniq = list.filter(w => !seen.has(w.h) && seen.add(w.h));
     if (!uniq.length) return "";
     const pos = w => w.h.startsWith(h) ? 0 : w.h.endsWith(h) ? 2 : 1;
-    uniq.sort((a, b) => pos(a) - pos(b) || a.h.length - b.h.length || cmpKey(a, b));
+    const full = w => w.fb === h ? 0 : 1;   // полная форма глагола (吃 → 吃饭) — первой и выделена
+    uniq.sort((a, b) => full(a) - full(b) || pos(a) - pos(b) || a.h.length - b.h.length || cmpKey(a, b));
     const line = w => {
       const k = w.h.indexOf(h), pre = w.h.slice(0, k), post = w.h.slice(k + h.length);
       const parts = [];
       if (pre) parts.push(piece(pre));
       parts.push(`<span class="pc cur">${esc(h)}</span>`);
       if (post) parts.push(piece(post));
-      return `<div class="combo">${parts.join(`<span class="op">+</span>`)}<span class="op">=</span>` +
-        `<a class="res" href="${href(w.h)}">${esc(w.h)}</a> <span class="py">${esc(pyOf(w))}</span> <span class="ru">— ${esc(w.r)}</span></div>`;
+      return `<div class="combo${w.fb === h ? " combo-main" : ""}">${parts.join(`<span class="op">+</span>`)}<span class="op">=</span>` +
+        `<a class="res" href="${href(w.h)}">${esc(w.h)}</a> <span class="py">${esc(pyOf(w))}</span> <span class="ru">— ${esc(w.r)}</span>` +
+        (w.fb === h ? ` <a class="combo-tag" href="#r=verb-forms" title="Правило «Глагол и его полная форма»">полная форма</a>` : "") + `</div>`;
     };
     const LIMIT = 24;
     const head = `<section class="e-sec"><h2 class="e-sec-h">Сочетания с ${esc(h)} <span class="n">${nWords(uniq.length)}</span></h2>`;
@@ -1046,6 +1075,7 @@
     html += `<div class="e-head"><h1 class="e-hz" id="entry-title">${hzLinks}</h1></div>`;
     if (entries.length) html += entries.map(senseHTML).join("");
     else html += `<p class="e-ru muted">Отдельного слова ${esc(h)} в словаре нет — это иероглиф, который встречается в словах ниже.</p>`;
+    html += formsHTML(h, entries);
     html += CYBY.has(h) ? chengyuHTML(CYBY.get(h)) : breakdownHTML(h, entries);
     if (isChar) html += readingsHTML(h) + charRadHTML(h);
     const rs = rulesOfH.get(h) || [];
@@ -1534,7 +1564,8 @@
         wrap.innerHTML = `<div class="practice-cell" data-pc></div><p class="practice-note muted small">${chars.length > 1 ? `Иероглиф ${k + 1} из ${chars.length}. ` : ""}` +
           `${opt.outline === false ? "Пиши по памяти." : "Обводи по контуру."} После трёх ошибок подряд появится подсказка.</p>` +
           `<div class="seg seg-sm wcheck" role="group" aria-label="Проверка черт"><span class="muted small">Проверка:</span>` +
-          Object.keys(WCHECK).map(id => `<button type="button" class="seg-btn" data-wcheck="${id}" aria-pressed="${id === ck}">${WCHECK[id].t}</button>`).join("") + `</div>`;
+          Object.keys(WCHECK).map(id => `<button type="button" class="seg-btn" data-wcheck="${id}" aria-pressed="${id === ck}">${WCHECK[id].t}</button>`).join("") + `</div>` +
+          `<button type="button" class="btn practice-again" data-wagain title="Стереть и написать заново">↻ Написать заново</button>`;
         const cell = wrap.querySelector("[data-pc]");
         const size = Math.min(280, Math.max(200, box.clientWidth - 8 || 260), Math.max(170, innerHeight - 150));  // на повёрнутом телефоне — по высоте экрана
         cell.style.width = cell.style.height = size + "px";
@@ -1559,6 +1590,11 @@
       let cur = null;
       // смена строгости: начать текущий иероглиф заново, а если всё уже написано — всё слово с начала
       wrap.addEventListener("click", e => {
+        if (e.target.closest("[data-wagain]")) {   // повтор: стереть и начать слово с первого иероглифа
+          if (cur) cur.cancelQuiz();
+          k = 0; mistakes = 0; hints = 0; if (opt.onRestart) opt.onRestart();
+          next(); return;
+        }
         const b = e.target.closest("[data-wcheck]");
         if (!b) return;
         store.set("writeCheck", b.dataset.wcheck);

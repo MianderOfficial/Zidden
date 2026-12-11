@@ -1401,7 +1401,7 @@
         play: ic('<path d="M8 5.5v13l11-6.5z" class="f"/>'),
         pause: ic('<path d="M8.5 5.5v13M15.5 5.5v13"/>'),
         fwd: ic('<path d="M18 5v14"/><path d="M6 6l8 6-8 6z" class="f"/>'),
-        again: ic('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4 4.5v4h4"/>')
+        again: ICON_REDRAW
       };
       bar.innerHTML = `<button type="button" class="st-b" data-st="back" aria-label="Шаг назад" title="Шаг назад">${I.back}</button>` +
         `<button type="button" class="st-b st-play" data-st="toggle" aria-label="Пауза">${I.pause}</button>` +
@@ -1474,7 +1474,6 @@
       bar.addEventListener("click", e => { const b = e.target.closest("[data-st]"); if (b && !b.disabled) P[b.dataset.st](); });
       ui();
       requestAnimationFrame(() => P.play());
-      if (btn) btn.textContent = "Показать сначала";
     }).catch(() => { box.innerHTML = `<span class="muted small">Не удалось загрузить анимацию.</span>`; });
   }
   // Прописи: пишешь сам, Hanzi Writer проверяет каждую черту
@@ -1546,6 +1545,8 @@
     return true;
   }
   /*STROKEFIT-END*/
+  // Значок повтора: круговая стрелка, внутри мазок кисти (точка-черта 丶) цветом печати
+  const ICON_REDRAW = `<svg class="i-redraw" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5A7.5 7.5 0 1 1 6.7 7.7"/><path class="f" d="M8.9 5.5l3.6-2.6v5.2z"/><path class="brush" d="M10.4 9.8c2.6.5 4.3 2.3 4.5 4.9-1 .6-2.2.2-2.8-.7-.8-1.2-1.3-2.6-1.7-4.2z"/></svg>`;
   function practice(h, box, opt) {
     opt = opt || {};
     box.innerHTML = `<span class="muted small">Загружаю…</span>`;
@@ -1565,7 +1566,7 @@
           `${opt.outline === false ? "Пиши по памяти." : "Обводи по контуру."} После трёх ошибок подряд появится подсказка.</p>` +
           `<div class="seg seg-sm wcheck" role="group" aria-label="Проверка черт"><span class="muted small">Проверка:</span>` +
           Object.keys(WCHECK).map(id => `<button type="button" class="seg-btn" data-wcheck="${id}" aria-pressed="${id === ck}">${WCHECK[id].t}</button>`).join("") + `</div>` +
-          `<button type="button" class="btn practice-again" data-wagain title="Стереть и написать заново">↻ Написать заново</button>`;
+          `<button type="button" class="btn practice-again" data-wagain title="Стереть и написать заново">${ICON_REDRAW}Написать заново</button>`;
         const cell = wrap.querySelector("[data-pc]");
         const size = Math.min(280, Math.max(200, box.clientWidth - 8 || 260), Math.max(170, innerHeight - 150));  // на повёрнутом телефоне — по высоте экрана
         cell.style.width = cell.style.height = size + "px";

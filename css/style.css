@@ -1234,3 +1234,7 @@ s.wrong a.lk { color: inherit; border-bottom: 0; text-decoration: inherit; }
 .st-full .st-bar > span { background: var(--seal); }
 .st-n { color: var(--muted, inherit); font-variant-numeric: tabular-nums; }
 .st-go { background: none; border: 0; padding: 0; cursor: pointer; }
+.i-redraw .brush { fill: var(--seal); stroke: none; }
+.practice-again { display: inline-flex; align-items: center; gap: 6px; }
+.practice-again .i-redraw { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.practice-again .i-redraw .f { fill: currentColor; stroke-width: 1; }

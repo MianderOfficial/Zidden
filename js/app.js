@@ -1618,7 +1618,7 @@
     return back ? `<button type="button" class="btn" data-back aria-label="Назад к предыдущей карточке">← Назад</button>` : "";
   }
   function route() {
-    if (window.ZPAGE && decodeURIComponent(location.hash) !== (window.ZPAGE.hash || "")) leaveStatic();
+    if (location.pathname !== "/" && decodeURIComponent(location.hash) !== ((window.ZPAGE && window.ZPAGE.hash) || "")) leaveStatic();
     if (location.hash === routed) return;
     let st = history.state;
     if (!st || typeof st.z !== "number") {   // новый шаг истории
@@ -1698,10 +1698,13 @@
   // браузер тогда прокручивает страницу в самый верх.
   // Статическая страница (/w/…/, /rules/ …) — только вход с поиска. Как только человек уходит с неё внутри сайта
   // (другая карточка, другой раздел, «Закрыть»), адрес становится обычным zidden.ru/#…, без чужого префикса.
+  // Ушли со статической страницы (/rules/, /w/…/): адрес — на главный "/", заголовок вкладки — общий.
+  // Проверяем по самому адресу, а не по ZPAGE: так «/rules/» не останется в строке ни при каком пути сюда.
   function leaveStatic() {
-    if (!window.ZPAGE || location.pathname === "/") return;
     window.ZPAGE = null;
-    try { history.replaceState(history.state, "", "/" + location.search + location.hash); } catch (e) {}
+    if (location.pathname === "/") return;
+    try { history.replaceState(history.state, "", "/" + location.search + location.hash); } catch (e) { location.replace("/" + location.search + location.hash); return; }
+    if (!sheet || sheet.hidden) document.title = "Zidden — китайский словарь с тренажёром: HSK 1, иероглифы, произношение";
   }
   function clearHash() {
     leaveStatic();

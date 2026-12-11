@@ -833,7 +833,8 @@
     const say = spoken(w);
     const tags = w.cats.map(c => subInfo[c]
       ? `<a class="tag" href="#" data-goto-cat="${esc(c)}">${esc(subInfo[c].pos.title === subInfo[c].sub.title ? subInfo[c].pos.title : subInfo[c].pos.title + " · " + subInfo[c].sub.title.toLowerCase())}</a>` : "").join("");
-    const lvl = w.hskMy ? `<span class="tag" title="В официальном списке HSK нет; уровень — по моему курсу">HSK ${w.hsk} по курсу</span>` : w.hsk ? `<span class="tag">HSK ${w.hsk === 7 ? "7–9" : w.hsk}</span>` : `<span class="tag">вне HSK</span>`;
+    const cyMy = CYBY.has(w.h) && CYBY.get(w.h).hskMy ? CYBY.get(w.h) : null;   // чэнъюй из тетради: уровень по курсу — только в карточке и в разделе «Чэнъюй»
+    const lvl = cyMy ? `<span class="tag" title="В официальном списке HSK нет; уровень — по моему курсу">HSK ${cyMy.hsk} по курсу</span>` : w.hskMy ? `<span class="tag" title="В официальном списке HSK нет; уровень — по моему курсу">HSK ${w.hsk} по курсу</span>` : w.hsk ? `<span class="tag">HSK ${w.hsk === 7 ? "7–9" : w.hsk}</span>` : `<span class="tag">вне HSK</span>`;
     return `<div class="e-sense">` +
       `<div><span class="e-py">${esc(pyOf(w))}</span>${all && all.length > 1 ? sayBtn(w.h, w.p, `${w.h} ${pyOf(w)}`) : ""}` +
       (say ? ` <span class="e-say">произносится <a class="py" href="#r=${say.rule}" title="Почему: ${esc((ruleById.get(say.rule) || {}).title || "")}">${esc(say.py)}</a></span>` : "") + `</div>` +

@@ -476,13 +476,15 @@
   function viewHsk() {
     const list = visible();
     let html = `<h1 class="page-title">По уровню HSK</h1><p class="page-lead">Уровни по новому HSK 3.0 (редакция 2026). HSK 1 здесь целиком, все 300 слов; с остальных уровней — только слова, которые есть в словаре. Многозначные иероглифы могут стоять на разных уровнях в разных чтениях: 还 hái — HSK 1, 还 huán — HSK 3.</p>`;
+    let toc = "", body = "";
     [1, 2, 3, 4, 5, 6, 7, 0].forEach(L => {
       const part = list.filter(w => L === 0 ? !w.lvl : w.lvl === L).sort(byPinyin);
       if (!part.length) return;
       const t = L === 0 ? "Вне списков HSK" : L === 7 ? "HSK 7–9" : `HSK ${L}`;
-      html += `<section class="sec"><h2 class="sec-h">${t} <span class="n small muted">${part.length}</span></h2>${rows(part, { noHsk: true })}</section>`;
+      toc += `<a href="#h-${L}" data-jump="h-${L}">${t} <span class="n">${part.length}</span></a>`;
+      body += `<section class="sec" id="h-${L}"><h2 class="sec-h">${t} <span class="n small muted">${part.length}</span></h2>${rows(part, { noHsk: true })}</section>`;
     });
-    return html;
+    return html + (toc ? `<nav class="toc" aria-label="Уровни HSK">${toc}</nav>` : "") + body;
   }
   function viewChars() {
     const list = Object.keys(CH).map(c => ({ c, n: (containing.get(c) || []).filter(passFilter).length, rd: CH[c] }))

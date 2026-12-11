@@ -393,6 +393,9 @@ a.lk, .hzi { font-family: var(--hz); font-size: 1.1em; }
   .search { display: none; flex: 1 1 auto; min-width: 0; max-width: none; }
   .top.search-open .search { display: block; }
   .top.search-open .logo-text, .top.search-open #searchBtn { display: none; }
+  /* при открытом поиске логотип не сжимается (иначе поле наезжает на него), а волна прячется, чтобы полю хватило места */
+  .top.search-open .logo { flex: none; }
+  .top.search-open .logo-wave { display: none; }
   .search input { height: 42px; font-size: 16px; padding: 0 46px 0 12px; }
   .search-key { display: none; }
   .search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }

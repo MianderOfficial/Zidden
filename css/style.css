@@ -412,10 +412,11 @@ a.lk, .hzi { font-family: var(--hz); font-size: 1.1em; }
     overflow-y: auto; overscroll-behavior: contain; background: var(--paper); padding: 0 14px 28px;
     box-shadow: -18px 0 40px -20px rgba(var(--shade), .55);
     transform: translateX(105%); visibility: hidden; transition: transform .24s ease, visibility 0s linear .24s;
+    pointer-events: none;   /* уезжающая шторка не должна перехватывать тапы: иначе тап по кнопке меню попадал в неё и терялся */
   }
   /* Открытая шторка помечается классом на самой шторке, а не на <html>: класс на <html> заставлял телефон
      пересчитывать стили всей страницы (на длинных списках — тысячи строк), и шторка открывалась с задержкой */
-  .side.is-open { transform: none; visibility: visible; transition: transform .24s ease; will-change: transform; }
+  .side.is-open { transform: none; visibility: visible; transition: transform .24s ease; will-change: transform; pointer-events: auto; }
   .nav-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(var(--shade), .35); touch-action: none; overscroll-behavior: contain; }
   .side-head {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;

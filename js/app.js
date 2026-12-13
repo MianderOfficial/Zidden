@@ -766,6 +766,11 @@
   // Иероглиф раздела: водяной знак в углу листа и печать у заголовка
   const SEC_CH = { home: "典", pinyin: "音", ru: "译", cat: "词", mw: "量", color: "色", date: "日", hsk: "级", chars: "字", train: "练", rules: "法", diff: "辨", radicals: "部", chengyu: "成", sounds: "声", search: "找" };
   let renderSeq = 0;
+  // Готовая разметка больших списков запоминается: при повторном заходе в раздел её не нужно строить заново
+  // (на телефоне сборка списка в 1000+ слов занимает заметную долю секунды). Содержимое этих разделов
+  // зависит только от данных словаря и фильтров — фильтры входят в ключ.
+  const STATIC_VIEWS = new Set(["pinyin", "ru", "cat", "mw", "color", "diff", "date", "hsk", "chars", "rules"]);
+  const viewCache = new Map();
   function render(opt) {
     const seq = ++renderSeq;
     listEl.style.setProperty("--sec-ch", `"${SEC_CH[state.q.trim() ? "search" : state.view] || "字"}"`);
@@ -785,12 +790,19 @@
       }
     } else {
       const train = () => window.ZTRAIN ? window.ZTRAIN.view() : `<p class="empty">Тренажёр не загрузился: проверь, что рядом лежит файл js/trainer.js.</p>`;
-      html = ({ home: viewHome, pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, chengyu: viewChengyu, sounds: viewSounds, train }[state.view] || viewCat)();
+      const vkey = STATIC_VIEWS.has(state.view) ? [state.view, state.onlyMy, state.showParts, state.hsk].join("|") : "";
+      if (vkey && viewCache.has(vkey)) html = viewCache.get(vkey);
+      else {
+        html = ({ home: viewHome, pinyin: viewPinyin, ru: viewRu, cat: viewCat, mw: viewMw, color: viewColor, diff: viewDiff, date: viewDate, hsk: viewHsk, chars: viewChars, rules: viewRules, radicals: viewRadicals, chengyu: viewChengyu, sounds: viewSounds, train }[state.view] || viewCat)();
+        if (vkey) viewCache.set(vkey, html);
+      }
     }
     // Тренажёр рисует себя в тот же контейнер, что и остальные разделы. Пока открыт другой раздел, он должен
     // отпустить контейнер — иначе синхронизация с Диском или таймер теста перерисуют его поверх чужой страницы.
     const isTrain = !found && state.view === "train" && window.ZTRAIN;
     if (window.ZTRAIN && window.ZTRAIN.unmount) window.ZTRAIN.unmount();
+    chunkStop();
+    if (!isTrain && html.length > 60000) { mountChunked(html, seq); return; }
     const pre = opt && opt.quick ? previewCut(html, 20000) : null;
     if (pre) {
       listEl.innerHTML = pre;
@@ -800,6 +812,35 @@
     listEl.innerHTML = html;
     if (isTrain) window.ZTRAIN.mount(listEl);
   }
+  // Длинный список (1000+ строк) вставляется не одним куском, а порциями по ~6 мс между кадрами.
+  // Раньше вся страница вставлялась за один раз, и на телефоне браузер секунду-две был занят:
+  // тап по кнопке меню в это время терялся или срабатывал с задержкой. Теперь между порциями
+  // браузер успевает обработать нажатия, а первая порция показывается сразу, без пустого экрана.
+  let chunk = null;
+  function chunkStop() { if (chunk) { clearTimeout(chunk.t); chunk = null; } }
+  function chunkStep(budget) {
+    const c = chunk; if (!c) return;
+    const t0 = performance.now();
+    while (c.i < c.q.length && performance.now() - t0 < budget) {
+      const [node, parent] = c.q[c.i++];
+      // большой контейнер (раздел со списком строк) — вставить пустым, а детей поставить в очередь сразу за ним
+      if (node.nodeType === 1 && node.childNodes.length > 40) {
+        const shell = node.cloneNode(false); parent.appendChild(shell);
+        c.q.splice(c.i, 0, ...Array.from(node.childNodes, ch => [ch, shell]));
+      } else parent.appendChild(node);
+    }
+    if (c.i >= c.q.length) { chunk = null; return; }
+    c.t = setTimeout(() => chunkStep(6), 0);
+  }
+  function mountChunked(html, seq) {
+    const tpl = document.createElement("template");
+    tpl.innerHTML = html;
+    listEl.textContent = "";
+    chunk = { q: Array.from(tpl.content.childNodes, n => [n, listEl]), i: 0, t: 0, seq };
+    chunkStep(12);   // первая порция — в этом же кадре, чтобы экран не мигал пустым
+  }
+  // дорисовать всё сразу (нужно перед переходом к якорю ниже по странице)
+  function chunkFlush() { while (chunk) chunkStep(1e9); }
   function renderViews() {
     const vis = visible();
     const counts = {
@@ -1649,6 +1690,11 @@
     else closeEntry();
   }
   window.addEventListener("hashchange", route);
+  // якорь внутри страницы (#rs-tones, #h-3…): если длинный список ещё дорисовывается порциями — дорисовать до перехода
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest('a[href^="#"]');
+    if (a && chunk && !/^#[a-z]+=/.test(a.getAttribute("href"))) chunkFlush();
+  }, true);
   // На статических страницах (/w/…/, /r/…/) стоит <base href="/">, и ссылка «#w=…» вела бы на главную с перезагрузкой.
   // Перехватываем такие ссылки и меняем только хеш — карточка открывается тут же, как на главной.
   if (document.querySelector("base")) document.addEventListener("click", e => {
@@ -1692,7 +1738,7 @@
     if (back) menuBtn.focus({ preventScroll: true });
   }
   menuBtn.addEventListener("click", () => {
-    if (performance.now() - navT < 350) return;   // двойной тап по кнопке — не «открыть и сразу закрыть»
+    if (navOpen() && performance.now() - navT < 350) return;   // двойной тап по кнопке — не «открыть и сразу закрыть»
     navOpen() ? closeNav(true) : openNav();
   });
   navBackdrop.addEventListener("click", () => closeNav(true));
@@ -1791,10 +1837,12 @@
       state.view = "rules"; state.q = ""; $("#q").value = ""; store.set("view", "rules");
       if (state.onlyMy && !(ruleById.get(t.dataset.gotoRule) || {}).my) { state.onlyMy = false; onlyMy.checked = false; store.set("onlyMy", false); }
       clearHash(); render();
+      chunkFlush();
       const el = document.getElementById("r-" + t.dataset.gotoRule);
       if (el) el.scrollIntoView();
     } else if (t.dataset.jump) {
       e.preventDefault();
+      chunkFlush();
       const el = document.getElementById(t.dataset.jump);
       // без плавной прокрутки: она прогоняет через экран тысячи строк и на слабом телефоне тормозит,
       // а ещё промахивается — строки по пути дорисовываются и меняют высоту
@@ -1817,7 +1865,7 @@
   $("#q").addEventListener("input", e => { if (!e.isComposing) { leaveStatic(); runSearch(); } });
   $("#q").addEventListener("compositionend", runSearch);
   $("#q").addEventListener("keydown", e => {
-    if (e.key === "Enter") { const first = listEl.querySelector(".row"); if (first) location.hash = first.getAttribute("href"); }
+    if (e.key === "Enter") { chunkFlush(); const first = listEl.querySelector(".row"); if (first) location.hash = first.getAttribute("href"); }
   });
   const onlyMy = $("#onlyMy"), showParts = $("#showParts"), hsk = $("#hsk");
   onlyMy.checked = state.onlyMy; showParts.checked = state.showParts; hsk.value = state.hsk;

@@ -413,9 +413,10 @@ a.lk, .hzi { font-family: var(--hz); font-size: 1.1em; }
     box-shadow: -18px 0 40px -20px rgba(var(--shade), .55);
     transform: translateX(105%); visibility: hidden; transition: transform .24s ease, visibility 0s linear .24s;
   }
-  html.nav-open { overflow: hidden; }
-  html.nav-open .side { transform: none; visibility: visible; transition: transform .24s ease; }
-  .nav-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(var(--shade), .35); }
+  /* Открытая шторка помечается классом на самой шторке, а не на <html>: класс на <html> заставлял телефон
+     пересчитывать стили всей страницы (на длинных списках — тысячи строк), и шторка открывалась с задержкой */
+  .side.is-open { transform: none; visibility: visible; transition: transform .24s ease; will-change: transform; }
+  .nav-backdrop { position: fixed; inset: 0; z-index: 29; background: rgba(var(--shade), .35); touch-action: none; overscroll-behavior: contain; }
   .side-head {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     position: sticky; top: 0; z-index: 1; background: var(--paper); margin: 0 -14px 10px; padding: 12px 14px 10px;
@@ -1030,7 +1031,7 @@ html[data-theme="dark"] .x-pic { mix-blend-mode: normal; background: #fff; borde
 .jump-btn:focus-visible { outline: 2px solid var(--pen); outline-offset: 2px; }
 .jump-btn[hidden] { display: none; }
 @media print { .jump { display: none; } }
-html.nav-open .jump { display: none; }
+.jump.nav-hide { display: none; }
 .x-pyoff { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--seal); cursor: not-allowed; opacity: .75; }
 /* выбранный вариант в общем списке зачёркивается плавной линией */
 .x-opt, .x-ansl, .x-word { transition: opacity .35s ease; }
@@ -1239,3 +1240,6 @@ s.wrong a.lk { color: inherit; border-bottom: 0; text-decoration: inherit; }
 .practice-again .i-redraw { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .practice-again .i-redraw .f { fill: currentColor; stroke-width: 1; }
 .toc a .n { color: var(--muted); font-size: 12px; margin-left: 2px; }
+/* Длинные списки (1000+ строк): строки за пределами экрана браузер не рисует и не раскладывает, пока до них
+   не долистали. Телефону так легче — меньше задержек при открытии шторки и прокрутке. */
+.row { content-visibility: auto; contain-intrinsic-size: auto 64px; }

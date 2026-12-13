@@ -477,12 +477,21 @@
     const list = visible();
     let html = `<h1 class="page-title">По уровню HSK</h1><p class="page-lead">Уровни по новому HSK 3.0 (редакция 2026). HSK 1 здесь целиком, все 300 слов; с остальных уровней — только слова, которые есть в словаре. Многозначные иероглифы могут стоять на разных уровнях в разных чтениях: 还 hái — HSK 1, 还 huán — HSK 3.</p>`;
     let toc = "", body = "";
+    // чэнъюи — не слова словаря: в уровни HSK их не кладём, все они идут отдельным блоком в «Вне списков HSK»
+    const isCy = w => w.c === "idiom" || w.cy;
+    const cys = list.filter(isCy).sort(byPinyin);
     [1, 2, 3, 4, 5, 6, 7, 0].forEach(L => {
-      const part = list.filter(w => L === 0 ? !w.lvl : w.lvl === L).sort(byPinyin);
-      if (!part.length) return;
+      const part = list.filter(w => !isCy(w) && (L === 0 ? !w.lvl : w.lvl === L)).sort(byPinyin);
+      const extra = L === 0 ? cys.length : 0;
+      if (!part.length && !extra) return;
       const t = L === 0 ? "Вне списков HSK" : L === 7 ? "HSK 7–9" : `HSK ${L}`;
-      toc += `<a href="#h-${L}" data-jump="h-${L}">${t} <span class="n">${part.length}</span></a>`;
-      body += `<section class="sec" id="h-${L}"><h2 class="sec-h">${t} <span class="n small muted">${part.length}</span></h2>${rows(part, { noHsk: true })}</section>`;
+      const n = part.length + extra;
+      toc += `<a href="#h-${L}" data-jump="h-${L}">${t} <span class="n">${n}</span></a>`;
+      if (extra) toc += `<a href="#h-cy" data-jump="h-cy">Чэнъюи <span class="n">${extra}</span></a>`;
+      body += `<section class="sec" id="h-${L}"><h2 class="sec-h">${t} <span class="n small muted">${n}</span></h2>${part.length ? rows(part, { noHsk: true }) : ""}` +
+        (extra ? `<div class="sub" id="h-cy"><h3 class="sub-h">Чэнъюи <span class="n">${extra}</span></h3>` +
+          `<p class="hint">Устойчивые выражения из четырёх иероглифов. В официальный словарь слов HSK они не входят, поэтому собраны здесь; подробнее — в разделе <button type="button" class="lk" data-view="chengyu">Чэнъюй</button>.</p>${rows(cys, { noHsk: true })}</div>` : "") +
+        `</section>`;
     });
     return html + (toc ? `<nav class="toc" aria-label="Уровни HSK">${toc}</nav>` : "") + body;
   }
@@ -1662,21 +1671,30 @@
     else if (dy > 6) topEl.classList.add("top-hide");
     if (Math.abs(dy) > 6) lastY = y;
   }, { passive: true });
-  const navOpen = () => document.documentElement.classList.contains("nav-open");
+  const navOpen = () => side.classList.contains("is-open");
+  let navT = 0;   // время последнего открытия/закрытия: второй быстрый тап (пока шторка ещё едет) не должен её тут же закрыть
+  const jumpEl = () => document.querySelector(".jump");
   function openNav() {
-    if (!mobile.matches) return;
-    document.documentElement.classList.add("nav-open");
+    if (!mobile.matches || navOpen()) return;
+    navT = performance.now();
+    side.classList.add("is-open");
     navBackdrop.hidden = false; menuBtn.setAttribute("aria-expanded", "true");
+    const j = jumpEl(); if (j) j.classList.add("nav-hide");
     const cur = side.querySelector('[aria-selected="true"]') || side.querySelector("button");
-    if (cur) setTimeout(() => cur.focus({ preventScroll: true }), 30);
+    if (cur) setTimeout(() => cur.focus({ preventScroll: true }), 260);   // фокус — после анимации, чтобы не дёргать её
   }
   function closeNav(back) {
     if (!navOpen()) return;
-    document.documentElement.classList.remove("nav-open");
+    navT = performance.now();
+    side.classList.remove("is-open");
     navBackdrop.hidden = true; menuBtn.setAttribute("aria-expanded", "false");
+    const j = jumpEl(); if (j) j.classList.remove("nav-hide");
     if (back) menuBtn.focus({ preventScroll: true });
   }
-  menuBtn.addEventListener("click", () => navOpen() ? closeNav(true) : openNav());
+  menuBtn.addEventListener("click", () => {
+    if (performance.now() - navT < 350) return;   // двойной тап по кнопке — не «открыть и сразу закрыть»
+    navOpen() ? closeNav(true) : openNav();
+  });
   navBackdrop.addEventListener("click", () => closeNav(true));
   side.addEventListener("click", e => { if (e.target.closest("[data-nav-close]")) closeNav(true); });
   mobile.addEventListener("change", () => closeNav(false));

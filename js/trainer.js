@@ -29,9 +29,7 @@
     { id: "choice-aud", mode: "choice", skill: "aud", t: "На слух", d: "Слушаешь запись и выбираешь, какое это слово." },
     { id: "tones", mode: "tones", skill: "ton", t: "Тоны", d: "Расставь тон каждому слогу, потом послушай." },
     { id: "type", mode: "type", skill: "ton", t: "Пиньинь с клавиатуры", d: "Напиши, как читается слово, вместе с тонами: знаками (nǐhǎo) или цифрой после каждого слога (ni3hao3)." },
-    // два вида прописей выбираются здесь же, как остальные упражнения; прогресс у них общий (навык «wri»)
-    { id: "write", mode: "write", skill: "wri", outline: false, t: "Прописи по памяти", d: "Пишешь иероглифы без подсказки — мышью, пером планшета или пальцем, каждая черта проверяется. Забыл иероглиф — «Не помню»: покажем его и дадим обвести, а слово вернётся в конце.", rad: true },
-    { id: "write-outline", mode: "write", skill: "wri", outline: true, t: "Прописи по контуру", d: "Обводишь иероглифы по серому контуру — чтобы выучить новые слова и порядок черт.", rad: true },
+    { id: "write", mode: "write", skill: "wri", t: "Прописи", d: "Пишешь иероглифы мышью, пером планшета или пальцем — каждая черта проверяется. По памяти или по контуру — выбирается в настройках ниже.", rad: true },
     { id: "build", mode: "build", t: "Собери фразу", d: "Составь китайское предложение из слов по переводу." },
     { id: "rbuild", mode: "rbuild", t: "Правила: собери фразу", d: "Примеры из раздела «Правила»: составь предложение по переводу. Набор не нужен." },
     { id: "cy", mode: "cy", t: "Чэнъюи", d: "Устойчивые выражения из четырёх иероглифов: угадай значение, вставь пропущенный иероглиф, узнай по переводу." },
@@ -61,7 +59,7 @@
     ["sets", "tests"].forEach(k => { if (!Array.isArray(db[k])) db[k] = []; });
   }
   function save() { Z.store.set("srs", db); if (YD.token()) YD.later(); }
-  const OPT_DEF = { deck: "hsk1", ex: "flash-rec", size: 20, order: "srs", newPerDay: 10, autoplay: true, tab: "train", hskVar: "", hskStrict: "false", hskPy: "true" };
+  const OPT_DEF = { deck: "hsk1", ex: "flash-rec", size: 20, order: "srs", newPerDay: 10, autoplay: true, outline: "off", tab: "train", hskVar: "", hskStrict: "false", hskPy: "true" };
   const opt = k => (k in db.opt ? db.opt[k] : OPT_DEF[k]);
   function setOpt(k, v) { db.opt[k] = v; save(); }
 
@@ -358,6 +356,8 @@
         (e.skill ? sel("order", "Какие карточки", [["srs", "по расписанию"], ["weak", "сначала слабые"], ["random", "все вперемешку"]]) +
           sel("newPerDay", "Новых в день", [[5, "5"], [10, "10"], [20, "20"], [50, "50"], [9999, "без ограничения"]]) : "") +
         // в «собери фразу» звука нет: целых фраз в записи нет, а склейка из слов звучит плохо
+        // прописи: по памяти (с кнопкой «Не помню» для отдельного иероглифа) или по контуру
+        (e.mode === "write" ? sel("outline", "Как писать", [["off", "по памяти"], ["on", "по контуру"]]) : "") +
         (/build|cy/.test(e.mode) ? "" : sel("autoplay", "Звук", [["true", "проигрывать сам"], ["false", "по кнопке"]])) +
         `</div></section>`;
     }
@@ -956,7 +956,7 @@
       return;
     }
     const token = (c.state.token = (c.state.token || 0) + 1);
-    const outline = !!S.e.outline;
+    const outline = opt("outline") === "on";   // прежнее значение «auto» считается «по памяти»
     Z.practice(c.it.h, box, { outline, forgetBtn: !outline }).then(r => {
       if (!S || cur() !== c || c.state.token !== token || c.state.res) return;
       const n = hzLen(c.it.h), m = r.mistakes / n;

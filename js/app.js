@@ -1607,39 +1607,49 @@
       box.innerHTML = "";
       const chars = [...h].filter(isHan);
       let k = 0, mistakes = 0, hints = 0;
+      // «Не помню» (прописи по памяти): номера забытых иероглифов — их показываем и даём обвести по контуру
+      const learn = new Set();
       const wrap = document.createElement("div"); wrap.className = "practice";
       box.appendChild(wrap);
       let timer = 0;
+      const finish = () => { const r = { mistakes, hints, forgot: [...learn].sort((a, b) => a - b).map(i => chars[i]) }; if (opt.onDone) opt.onDone(r); done(r); };
       const next = () => {
         clearTimeout(timer);
-        if (k >= chars.length) { const r = { mistakes, hints }; if (opt.onDone) opt.onDone(r); done(r); return; }
-        const c = chars[k];
+        if (k >= chars.length) { finish(); return; }
+        const c = chars[k], learning = learn.has(k), outline = opt.outline !== false || learning;
         const ck = writeCheckId(), chk = WCHECK[ck];
-        wrap.innerHTML = `<div class="practice-cell" data-pc></div><p class="practice-note muted small">${chars.length > 1 ? `Иероглиф ${k + 1} из ${chars.length}. ` : ""}` +
-          `${opt.outline === false ? "Пиши по памяти." : "Обводи по контуру."} После трёх ошибок подряд появится подсказка.</p>` +
+        wrap.innerHTML = `<div class="practice-stage"><div class="practice-cell" data-pc></div>` +
+          `<button type="button" class="practice-again" data-wagain title="Стереть и написать заново" aria-label="Написать заново">${ICON_REDRAW}</button></div>` +
+          `<p class="practice-note muted small">${chars.length > 1 ? `Иероглиф ${k + 1} из ${chars.length}. ` : ""}` +
+          `${learning ? "Смотри, как он пишется, и обведи по контуру." : outline ? "Обводи по контуру." : "Пиши по памяти."} После трёх ошибок подряд появится подсказка.</p>` +
+          (opt.forgetBtn && !learning ? `<button type="button" class="btn practice-forget" data-wforget>Не помню ${chars.length > 1 ? "этот иероглиф" : "иероглиф"}</button>` : "") +
           `<div class="seg seg-sm wcheck" role="group" aria-label="Проверка черт"><span class="muted small">Проверка:</span>` +
-          Object.keys(WCHECK).map(id => `<button type="button" class="seg-btn" data-wcheck="${id}" aria-pressed="${id === ck}">${WCHECK[id].t}</button>`).join("") + `</div>` +
-          `<button type="button" class="btn practice-again" data-wagain title="Стереть и написать заново">${ICON_REDRAW}Написать заново</button>`;
+          Object.keys(WCHECK).map(id => `<button type="button" class="seg-btn" data-wcheck="${id}" aria-pressed="${id === ck}">${WCHECK[id].t}</button>`).join("") + `</div>`;
         const cell = wrap.querySelector("[data-pc]");
         const size = Math.min(280, Math.max(200, box.clientWidth - 8 || 260), Math.max(170, innerHeight - 150));  // на повёрнутом телефоне — по высоте экрана
         cell.style.width = cell.style.height = size + "px";
         let data = null;
         const wr = window.HanziWriter.create(cell, c, {
-          width: size, height: size, padding: 14, showCharacter: false, showOutline: opt.outline !== false,
+          width: size, height: size, padding: 14, showCharacter: false, showOutline: outline,
           strokeColor: cssv("--ink"), outlineColor: cssv("--rule"), drawingColor: cssv("--pen"), highlightColor: cssv("--seal"),
           drawingWidth: 26, showHintAfterMisses: 3, highlightOnComplete: true, leniency: chk.leniency,
+          strokeAnimationSpeed: 1.8, delayBetweenStrokes: 150,
           charDataLoader: (ch, ok, fail) => charData(ch, d => { data = d; ok(d); }, fail),
           onLoadCharDataError: () => { cell.textContent = "нет данных о чертах"; k++; timer = setTimeout(next, 600); }
         });
         cur = wr;
-        wr.quiz({
+        const quiz = () => wr.quiz({
           onMistake: s => {
             // мягкая проверка: черта по сути верная — засчитываем её вместо ошибки
             if (chk.own && data && strokeOk(s.drawnPath && s.drawnPath.points, data.medians, s.strokeNum)) { wr.skipQuizStroke(); return; }
+            if (learning) return;   // забытый иероглиф сейчас учим — ошибки при обводке не считаем
             mistakes++; if (s.mistakesOnStroke === 3) hints++;
           },
           onComplete: () => { k++; timer = setTimeout(next, 700); }
         });
+        // забытый иероглиф: сначала показать, как он пишется (по чертам), потом дать обвести
+        if (learning) wr.animateCharacter({ onComplete: () => { if (cur !== wr) return; timer = setTimeout(() => { if (cur !== wr) return; wr.hideCharacter(); quiz(); }, 500); } });
+        else quiz();
       };
       let cur = null;
       // смена строгости: начать текущий иероглиф заново, а если всё уже написано — всё слово с начала
@@ -1648,6 +1658,10 @@
           if (cur) cur.cancelQuiz();
           k = 0; mistakes = 0; hints = 0; if (opt.onRestart) opt.onRestart();
           next(); return;
+        }
+        if (e.target.closest("[data-wforget]")) {   // «Не помню»: этот иероглиф показать и дать обвести
+          if (cur) cur.cancelQuiz();
+          learn.add(k); next(); return;
         }
         const b = e.target.closest("[data-wcheck]");
         if (!b) return;

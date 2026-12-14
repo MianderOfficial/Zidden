@@ -29,7 +29,9 @@
     { id: "choice-aud", mode: "choice", skill: "aud", t: "На слух", d: "Слушаешь запись и выбираешь, какое это слово." },
     { id: "tones", mode: "tones", skill: "ton", t: "Тоны", d: "Расставь тон каждому слогу, потом послушай." },
     { id: "type", mode: "type", skill: "ton", t: "Пиньинь с клавиатуры", d: "Напиши, как читается слово, вместе с тонами: знаками (nǐhǎo) или цифрой после каждого слога (ni3hao3)." },
-    { id: "write", mode: "write", skill: "wri", t: "Прописи", d: "Пишешь иероглифы мышью, пером планшета или пальцем — каждая черта проверяется.", rad: true },
+    // два вида прописей выбираются здесь же, как остальные упражнения; прогресс у них общий (навык «wri»)
+    { id: "write", mode: "write", skill: "wri", outline: false, t: "Прописи по памяти", d: "Пишешь иероглифы без подсказки — мышью, пером планшета или пальцем, каждая черта проверяется. Забыл иероглиф — «Не помню»: покажем его и дадим обвести, а слово вернётся в конце.", rad: true },
+    { id: "write-outline", mode: "write", skill: "wri", outline: true, t: "Прописи по контуру", d: "Обводишь иероглифы по серому контуру — чтобы выучить новые слова и порядок черт.", rad: true },
     { id: "build", mode: "build", t: "Собери фразу", d: "Составь китайское предложение из слов по переводу." },
     { id: "rbuild", mode: "rbuild", t: "Правила: собери фразу", d: "Примеры из раздела «Правила»: составь предложение по переводу. Набор не нужен." },
     { id: "cy", mode: "cy", t: "Чэнъюи", d: "Устойчивые выражения из четырёх иероглифов: угадай значение, вставь пропущенный иероглиф, узнай по переводу." },
@@ -59,7 +61,7 @@
     ["sets", "tests"].forEach(k => { if (!Array.isArray(db[k])) db[k] = []; });
   }
   function save() { Z.store.set("srs", db); if (YD.token()) YD.later(); }
-  const OPT_DEF = { deck: "hsk1", ex: "flash-rec", size: 20, order: "srs", newPerDay: 10, autoplay: true, outline: "auto", tab: "train", hskVar: "", hskStrict: "false", hskPy: "true" };
+  const OPT_DEF = { deck: "hsk1", ex: "flash-rec", size: 20, order: "srs", newPerDay: 10, autoplay: true, tab: "train", hskVar: "", hskStrict: "false", hskPy: "true" };
   const opt = k => (k in db.opt ? db.opt[k] : OPT_DEF[k]);
   function setOpt(k, v) { db.opt[k] = v; save(); }
 
@@ -346,8 +348,9 @@
       const ds = deckStats(d, e.skill);
       html += `<section class="tr-step"><h2 class="tr-h">Как запомнено: ${esc(SKILLS[e.skill].t.toLowerCase())} <span class="muted small">— ${esc(SKILLS[e.skill].d)}</span></h2>${distBar(ds.lv, ds.total)}</section>`;
     }
-    const sel = (k, label, opts) => `<label class="sel">${label}<select data-tr-opt="${k}">${opts.map(([v, t]) =>
-      `<option value="${v}"${String(opt(k)) === String(v) ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+    // настройка — ряд «таблеток»: все варианты видны сразу, выбранный подсвечен (вместо выпадающего списка)
+    const sel = (k, label, opts) => `<div class="tr-opt" role="group" aria-label="${esc(label)}"><span class="tr-opt-l">${label}</span><div class="pills">${opts.map(([v, t]) =>
+      `<button type="button" class="pill" data-tr-optv="${k}" data-v="${v}" aria-pressed="${String(opt(k)) === String(v)}">${t}</button>`).join("")}</div></div>`;
     if (e.mode === "hsk") html += examPickHTML();
     if (e.mode !== "hsk") {
       html += `<section class="tr-step"><h2 class="tr-h">Настройки</h2><div class="tr-opts">` +
@@ -356,7 +359,6 @@
           sel("newPerDay", "Новых в день", [[5, "5"], [10, "10"], [20, "20"], [50, "50"], [9999, "без ограничения"]]) : "") +
         // в «собери фразу» звука нет: целых фраз в записи нет, а склейка из слов звучит плохо
         (/build|cy/.test(e.mode) ? "" : sel("autoplay", "Звук", [["true", "проигрывать сам"], ["false", "по кнопке"]])) +
-        (e.mode === "write" ? sel("outline", "Контур в прописях", [["auto", "для новых и забытых"], ["on", "всегда"], ["off", "никогда"]]) : "") +
         `</div></section>`;
     }
     const plan = e.skill ? planQueue(d, e) : null;
@@ -926,28 +928,21 @@
     redraw();
   }
   // --- прописи ---
-  function outlineFor(it) {
-    const o = opt("outline");
-    if (o === "on") return true;
-    if (o === "off") return false;
-    const s = st(it.id, "wri");
-    return !s || level(s) <= 1 || retention(s) < 0.6;
-  }
   function writeHTML(c) {
     const it = c.it, st0 = c.state;
-    const outline = st0.outline != null ? st0.outline : (st0.outline = outlineFor(it));
     const prompt = it.kind === "k" ? `<p class="fc-prompt">ключ «${esc(it.rad.m)}»</p><p class="py">${esc(it.p)}${it.rad.nm ? ` · ${esc(it.rad.nm)}` : ""}</p>`
       : `<p class="fc-prompt">${esc(it.q)}</p><div class="fc-py"><span class="py">${esc(it.py)}</span>${sayBtn(it)}</div>`;
     let after = "";
     if (st0.res) {
       const r = st0.res;
-      after = `<div class="tr-actions"><p class="verdict ${r.g >= 3 ? "ok" : "bad"}">${r.gave ? "Посмотри, как пишется: карточка вернётся в конце." : `${r.g >= 3 ? "Отлично!" : r.g === 2 ? "Получилось, но с ошибками." : "Стоит повторить."} Ошибок: ${r.mistakes}${r.hints ? `, подсказок: ${r.hints}` : ""}.`}</p>` +
+      const msg = r.forgot && r.forgot.length
+        ? `${r.forgot.length > 1 ? "Иероглифы" : "Иероглиф"} <span class="hz">${esc(r.forgot.join(" "))}</span> ты разобрал по контуру. Слово вернётся в конце — напишешь его целиком по памяти.`
+        : `${r.g >= 3 ? "Отлично!" : r.g === 2 ? "Получилось, но с ошибками." : "Стоит повторить."} Ошибок: ${r.mistakes}${r.hints ? `, подсказок: ${r.hints}` : ""}.`;
+      after = `<div class="tr-actions"><p class="verdict ${r.g >= 3 ? "ok" : "bad"}">${msg}</p>` +
         `<div class="fc-hz hz small-hz">${esc(it.h)}</div><button type="button" class="btn-go" data-tr-next data-focus>Дальше <kbd>пробел</kbd></button></div>`;
     }
     return `<div class="fcard write-card"><p class="fc-q-label">Напиши ${it.kind === "k" ? "ключ" : hzLen(it.h) > 1 ? "слово" : "иероглиф"}</p>${prompt}` +
-      `<div class="write-box" data-tr-writebox></div>` +
-      (st0.res ? "" : `<div class="btn-row write-tools"><button type="button" class="btn" data-tr-outline>${outline ? "Писать без контура" : "Показать контур"}</button><button type="button" class="btn" data-tr-giveup>Не помню — показать</button></div>`) +
-      `</div>${after}`;
+      `<div class="write-box" data-tr-writebox></div></div>${after}`;
   }
   function runWrite() {
     const c = cur(), box = root.querySelector("[data-tr-writebox]");
@@ -961,11 +956,13 @@
       return;
     }
     const token = (c.state.token = (c.state.token || 0) + 1);
-    Z.practice(c.it.h, box, { outline: c.state.outline }).then(r => {
+    const outline = !!S.e.outline;
+    Z.practice(c.it.h, box, { outline, forgetBtn: !outline }).then(r => {
       if (!S || cur() !== c || c.state.token !== token || c.state.res) return;
       const n = hzLen(c.it.h), m = r.mistakes / n;
-      let g = r.hints > 0 || m > 3 ? 1 : m > 1 ? 2 : c.state.outline ? 3 : (m === 0 ? 4 : 3);
-      c.state.res = { mistakes: r.mistakes, hints: r.hints, g };
+      // забытый иероглиф (кнопка «Не помню») — карточка как «снова»: вернётся в конце сессии целиком
+      let g = r.forgot.length || r.hints > 0 || m > 3 ? 1 : m > 1 ? 2 : outline ? 3 : (m === 0 ? 4 : 3);
+      c.state.res = { mistakes: r.mistakes, hints: r.hints, g, forgot: r.forgot };
       answer(g);
       redraw();
     });
@@ -1389,11 +1386,18 @@
   }
   function inTrainer(el) { return root && root.contains(el); }
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-tr-tab],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-outline],[data-tr-giveup],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-rt-pick],[data-tr-cy-pick],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-yd-copy],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set],[data-tr-var]");
+    const t = e.target.closest("[data-tr-tab],[data-tr-optv],[data-tr-deck],[data-tr-ex],[data-tr-start],[data-tr-stop],[data-tr-flip],[data-tr-grade],[data-tr-pick],[data-tr-next],[data-tr-tone],[data-tr-check],[data-tr-again],[data-tr-tile],[data-tr-untile],[data-tr-build-check],[data-tr-build-next],[data-tr-build-again],[data-tr-rt-pick],[data-tr-cy-pick],[data-tr-hsk-pick],[data-tr-hsk-prev],[data-tr-hsk-next],[data-tr-hsk-finish],[data-tr-hsk-again],[data-tr-toggle],[data-tr-export],[data-tr-share],[data-tr-reset],[data-tr-yd-in],[data-tr-yd-out],[data-tr-yd-sync],[data-tr-yd-copy],[data-tr-del],[data-tr-rename],[data-tr-unset],[data-tr-train-set],[data-tr-var]");
     if (!t || t.disabled) return;
     const d = t.dataset;
     if (d.trToggle) { toggleSet(d.trToggle, d.h, t); return; }
     if (!inTrainer(t)) return;
+    if (d.trOptv) {
+      const k = d.trOptv, v = d.v;
+      setOpt(k, k === "size" || k === "newPerDay" ? +v : v);
+      redraw();
+      const b = root && root.querySelector(`[data-tr-optv="${k}"][data-v="${v}"]`); if (b) b.focus({ preventScroll: true });
+      return;
+    }
     if (d.trTab) {
       setOpt("tab", d.trTab); redraw();
       if ("trBk" in d) { const bk = root && root.querySelector(".tr-backup"); if (bk) bk.scrollIntoView({ block: "start" }); }  // из напоминания — сразу к переносу
@@ -1409,8 +1413,6 @@
     else if ("trNext" in d) next();
     else if (d.trTone) { const [k, v] = d.trTone.split(":").map(Number); setTone(k, v); }
     else if ("trCheck" in d) checkTones();
-    else if ("trOutline" in d) { const c = cur(); c.state.outline = !c.state.outline; redraw(); }
-    else if ("trGiveup" in d) { const c = cur(); c.state.res = { mistakes: 0, hints: 0, g: 1, gave: true }; answer(1); redraw(); }
     else if ("trAgain" in d) againWrong();
     else if (d.trTile) { const q = S.qs[S.i]; q.sel.push(+d.trTile); redraw(); }
     else if (d.trUntile) { const q = S.qs[S.i]; q.sel.splice(+d.trUntile, 1); redraw(); }

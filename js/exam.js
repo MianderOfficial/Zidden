@@ -4,9 +4,10 @@
 // В конце — баллы, зачёт от 120 из 200, разбор каждого задания с расшифровкой и фрагментом записи.
 (function () {
   "use strict";
-  const FILL = 180, READ = 17 * 60;   // секунды
+  const FILL = 180;   // секунды
   const GAP = 0.6;                    // пауза между заданиями в случайном варианте, с
-  const PARTS = [
+  // lay — как часть выглядит на экране (общая разметка для HSK 2.0 и 3.0)
+  const PARTS2 = [
     { id: "l1", sec: "li", kind: "tf", t: "Аудирование · часть 1", d: "Каждая фраза звучит два раза. Подходит ли к ней картинка? Отметь ✓ или ✗." },
     { id: "l2", sec: "li", kind: "pic3", t: "Аудирование · часть 2", d: "Каждое предложение звучит два раза. Выбери картинку, которая к нему подходит." },
     { id: "l3", sec: "li", kind: "af", t: "Аудирование · часть 3", d: "Короткие диалоги, каждый звучит два раза. Выбери картинку к каждому диалогу." },
@@ -15,8 +16,22 @@
     { id: "r2", sec: "re", kind: "af", t: "Чтение · часть 2", d: "Выбери картинку к каждому предложению." },
     { id: "r3", sec: "re", kind: "af", t: "Чтение · часть 3", d: "Найди ответ на каждый вопрос." },
     { id: "r4", sec: "re", kind: "af", t: "Чтение · часть 4", d: "Какое слово подходит в пропуск?" }
+  ].map(p => ({ ...p, lay: p.id }));
+  // новый HSK 3.0 (с 2026 года): те же 40 заданий, но другие типы заданий
+  const PARTS3 = [
+    { id: "n1", lay: "l2", sec: "li", t: "Аудирование · часть 1", d: "Каждая фраза звучит два раза. Выбери картинку, которая к ней подходит." },
+    { id: "n2", lay: "q3", sec: "li", t: "Аудирование · часть 2", d: "Звучит вопрос, два раза. Выбери подходящий ответ." },
+    { id: "n3", lay: "l3", sec: "li", t: "Аудирование · часть 3", d: "Короткие диалоги, каждый звучит два раза. Выбери картинку к каждому диалогу." },
+    { id: "n4", lay: "l4", sec: "li", t: "Аудирование · часть 4", d: "Фраза или диалог, потом вопрос по нему. Выбери ответ." },
+    { id: "n5", lay: "r2", sec: "re", t: "Чтение · часть 1", d: "Выбери картинку к каждому предложению." },
+    { id: "n6", lay: "r3", sec: "re", t: "Чтение · часть 2", d: "Найди ответ на каждый вопрос." },
+    { id: "n7", lay: "r4", sec: "re", t: "Чтение · часть 3", d: "Какое слово подходит в пропуск?" },
+    { id: "n8", lay: "r5", sec: "re", t: "Чтение · часть 4", d: "Прочитай предложение и ответь на вопрос со звёздочкой ★." }
   ];
-  const SHARED = { l3: 1, r2: 1, r3: 1, r4: 1 };   // у этих частей общие варианты ответа — часть берётся из одного варианта целиком
+  const fmt3 = id => { const t = testById(id); return !!(t && t.fmt === 3); };
+  const partsOf = id => fmt3(id) ? PARTS3 : PARTS2;
+  const layOf = pid => (PARTS2.concat(PARTS3).find(p => p.id === pid) || {}).lay;
+  const SHARED = { l3: 1, r2: 1, r3: 1, r4: 1 };   // (по lay) у этих частей общие варианты ответа — часть берётся из одного варианта целиком
   const LET = ["A", "B", "C", "D", "E", "F"];
   const LISTEN_N = 20;   // HSK 1: задания 1–20 — аудирование, 21–40 — чтение
   const LOWQ = new Set(["H11004", "H11005"]);   // записаны с частотой 11 кГц — звук глухой
@@ -77,14 +92,15 @@
   function pic(src, name, alt) {
     const t = testById(src), sz = t && t.img[name];
     if (!sz) return "";
-    return `<img class="x-pic" src="hsk/${src}/${name}.webp" width="${sz[0]}" height="${sz[1]}" alt="${esc(alt || "")}" loading="lazy" decoding="async">`;
+    return `<img class="x-pic${t.fmt === 3 ? " x-photo" : ""}" src="hsk/${src}/${name}.webp" width="${sz[0]}" height="${sz[1]}" alt="${esc(alt || "")}" loading="lazy" decoding="async">`;
   }
 
   // ---------- сборка теста ----------
   function build(id) {
     const parts = {};
     let n = 0;
-    const ids = id === "mix" ? tests().map(t => t.id) : [id];
+    const ids = id === "mix" ? tests().filter(t => t.fmt !== 3).map(t => t.id) : [id];
+    const PARTS = partsOf(id);
     for (const p of PARTS) {
       let src, qs;
       if (id !== "mix" || SHARED[p.id]) {
@@ -122,7 +138,7 @@
     else segs = [{ src: id, a: 0, b: testById(id).dur }];
     let off = 0;
     segs.forEach(s => { s.off = off; off += s.b - s.a + (id === "mix" ? GAP : 0); });
-    return { parts, items, segs, total: off };
+    return { parts, items, segs, total: off, P: PARTS, read: (fmt3(id) ? 20 : 17) * 60 };
   }
 
   // ---------- запись: несколько отрезков как одна дорожка ----------
@@ -184,7 +200,7 @@
     api.redraw(); api.toTop();
   }
   function toFill() { pauseAll(); E.phase = "fill"; E.end = Date.now() + FILL * 1000; api.redraw(); }
-  function toRead() { pauseAll(); E.phase = "read"; E.end = Date.now() + READ * 1000; api.redraw(); api.toTop(); }
+  function toRead() { pauseAll(); E.phase = "read"; E.end = Date.now() + E.read * 1000; api.redraw(); api.toTop(); }
   function finish(auto) {
     pauseAll();
     const sec = E.t0 ? Math.round((Date.now() - E.t0) / 1000) : 0;
@@ -199,7 +215,7 @@
   function stopAll() { pauseAll(); clearInterval(tick); tick = null; E = null; }
 
   // ---------- отрисовка ----------
-  const title = () => E.id === "mix" ? "случайный вариант" : `вариант ${E.id}`;
+  const title = () => E.id === "mix" ? "случайный вариант" : fmt3(E.id) ? "свой вариант по формату HSK 3.0" : `вариант ${E.id}`;
   function html() {
     if (!E) return "";
     if (E.phase === "intro") return introHTML();
@@ -218,7 +234,7 @@
       (E.phase === "listen" && E.count ? `<div class="x-countdown" data-x-countdown role="status">Запись начнётся через <b>${E.count}</b></div>` : "") +
       (E.phase === "listen" && E.waiting ? `<div class="x-countdown x-wait" data-x-wait>Нажми <button type="button" class="x-pbtn" data-x-play aria-label="Слушать">▶</button>, когда будешь готов — запись начнётся с начала.</div>` : "") +
       `</div>`;
-    const body = PARTS.filter(p => p.sec === sec).map(p => partHTML(p, false)).join("");
+    const body = E.P.filter(p => p.sec === sec).map(p => partHTML(p, false)).join("");
     let foot;
     if (E.phase === "listen") foot = `<div class="x-foot"><p class="muted small">Когда запись закончится, будет 3 минуты, чтобы проверить ответы, потом начнётся чтение. Если всё уже отмечено, можно перейти к чтению сразу — кнопкой «К чтению» вверху или здесь.</p><button type="button" class="btn-go" data-x-to-read>Перейти к чтению</button></div>`;
     else if (E.phase === "fill") foot = `<div class="x-foot"><p class="muted small">Аудирование закончилось. Проверь ответы — чтение начнётся само, когда время выйдет.</p><button type="button" class="btn-go" data-x-to-read>Начать чтение сейчас</button></div>`;
@@ -262,9 +278,9 @@
     if (!done) h += `<p class="x-part-d">${p.d}</p>` + exampleHTML(p, P);
     // общие варианты ответа
     const tk = done ? new Set() : taken(p.id), tc = i => tk.has(LET[i]) ? " x-taken" : "";
-    if (p.id === "l3" || p.id === "r2") h += `<div class="x-grid6" data-x-opts="${p.id}">${part.opts.map((nm, i) => `<figure class="x-opt${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span>${pic(src, nm, "Картинка " + LET[i])}</figure>`).join("")}</div>`;
-    if (p.id === "r3") h += `<div class="x-answers" data-x-opts="r3">${part.opts.map((t, i) => `<div class="x-ansl${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span><span class="x-zh">${zh(t, { links: done })}</span></div>`).join("")}</div>`;
-    if (p.id === "r4") h += `<div class="x-bank" data-x-opts="r4">${part.opts.map((t, i) => `<span class="x-word${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span><span class="x-zh">${zh(t, { links: done })}</span></span>`).join("")}</div>`;
+    if (p.lay === "l3" || p.lay === "r2") h += `<div class="x-grid6" data-x-opts="${p.id}">${part.opts.map((nm, i) => `<figure class="x-opt${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span>${pic(src, nm, "Картинка " + LET[i])}</figure>`).join("")}</div>`;
+    if (p.lay === "r3") h += `<div class="x-answers" data-x-opts="r3">${part.opts.map((t, i) => `<div class="x-ansl${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span><span class="x-zh">${zh(t, { links: done })}</span></div>`).join("")}</div>`;
+    if (p.lay === "r4") h += `<div class="x-bank" data-x-opts="r4">${part.opts.map((t, i) => `<span class="x-word${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span><span class="x-zh">${zh(t, { links: done })}</span></span>`).join("")}</div>`;
     if (part.exAns && !done) h += `<p class="muted small x-exnote">${part.exAns} уже использован в примере.</p>`;
     h += list.map(x => qHTML(p, x, done)).join("");
     return h + `</section>`;
@@ -272,7 +288,7 @@
   // буквы, уже выбранные в этой части — в списке вариантов зачёркиваются
   function taken(pid) {
     const set = new Set();
-    if (!SHARED[pid] || !E.parts[pid]) return set;
+    if (!SHARED[layOf(pid)] || !E.parts[pid]) return set;
     E.parts[pid].qs.forEach(x => { const v = E.picks[x.num - 1]; if (v) set.add(v); });
     return set;
   }
@@ -285,28 +301,33 @@
   function exampleHTML(p, P) {
     const part = P.part, src = P.src, ex = part.ex;
     let b = "";
-    if (p.id === "l1" || p.id === "r1") b = (ex || []).map(e => `<div class="x-exrow">${pic(src, e.img, "Пример")}${e.word ? `<span class="x-zh x-big">${zh(e.word)}</span>` : ""}<span class="x-exans">${label(e.ans)}</span></div>`).join("");
-    else if (p.id === "l2") b = (ex || []).map(e => `<div class="x-pics3">${e.imgs.map((nm, i) => `<figure class="x-opt${e.ans === LET[i] ? " x-right" : ""}"><span class="x-let">${LET[i]}</span>${pic(src, nm, "")}</figure>`).join("")}</div>`).join("");
-    else if (p.id === "l3") b = `<p class="muted small">Например, звучит диалог «你好！— 你好！很高兴认识你。» — ответ ${esc(part.exAns || "")}.</p>`;
-    else if (p.id === "l4") b = `<div class="x-zh">${lines(ex.text)}</div><div class="x-choices">${ex.opts.map((t, i) => `<span class="x-ch x-ch-rich${ex.ans === LET[i] ? " right" : ""}"><b>${LET[i]}</b> <span class="x-zh">${zh(t)}</span></span>`).join("")}</div>`;
+    if (p.lay === "l1" || p.lay === "r1") b = (ex || []).map(e => `<div class="x-exrow">${pic(src, e.img, "Пример")}${e.word ? `<span class="x-zh x-big">${zh(e.word)}</span>` : ""}<span class="x-exans">${label(e.ans)}</span></div>`).join("");
+    else if (p.lay === "l2") b = (ex || []).map(e => `<div class="x-pics3">${e.imgs.map((nm, i) => `<figure class="x-opt${e.ans === LET[i] ? " x-right" : ""}"><span class="x-let">${LET[i]}</span>${pic(src, nm, "")}</figure>`).join("")}</div>`).join("");
+    else if (p.lay === "l3") b = `<p class="muted small">Например, звучит диалог «你好！— 你好！很高兴认识你。» — ответ ${esc(part.exAns || "")}.</p>`;
+    else if (p.lay === "r5") b = `<div class="x-zh">${lines(ex.text)}<div class="x-ask"><span class="x-star">★</span>${zh(ex.ask)}</div></div><div class="x-choices">${ex.opts.map((t, i) => `<span class="x-ch x-ch-rich${ex.ans === LET[i] ? " right" : ""}"><b>${LET[i]}</b> <span class="x-zh">${zh(t)}</span></span>`).join("")}</div>`;
+    else if (p.lay === "l4" || p.lay === "q3") b = `<div class="x-zh">${p.lay === "q3" ? dialog(ex.text) : lines(ex.text)}</div><div class="x-choices">${ex.opts.map((t, i) => `<span class="x-ch x-ch-rich${ex.ans === LET[i] ? " right" : ""}"><b>${LET[i]}</b> <span class="x-zh">${zh(t)}</span></span>`).join("")}</div>`;
     else if (ex && ex.text) b = `<div class="x-zh">${lines(ex.text)}</div><p class="muted small">Ответ: ${esc(part.exAns || "")}</p>`;
     return b ? `<details class="x-example"><summary>Пример</summary><div class="x-exbox">${b}</div></details>` : "";
   }
   function qHTML(p, x, done) {
     const q = x.q, k = x.num - 1, pick = E.picks[k], ok = pick === q.ans;
     let body = "", btns = "";
-    if (p.id === "l1") { body = pic(x.src, q.img, "Задание " + x.num); btns = choiceBtns(x, ["1", "0"], done); }
-    else if (p.id === "r1") { body = `<div class="x-r1">${pic(x.src, q.img, "Задание " + x.num)}<span class="x-zh x-big">${zh(q.word, { links: done })}</span></div>`; btns = choiceBtns(x, ["1", "0"], done); }
-    else if (p.id === "l2") btns = choiceBtns(x, ["A", "B", "C"], done, (v, i) => `<span class="x-let">${v}</span>${pic(x.src, q.imgs[i], "Картинка " + v)}`);
-    else if (p.id === "l3") btns = choiceBtns(x, LET, done);
-    else if (p.id === "l4") btns = choiceBtns(x, ["A", "B", "C"], done, (v, i) => `<b>${v}</b> <span class="x-zh">${zh(q.opts[i], { links: done })}</span>`);
-    else if (p.id === "r4") {
-      const bank = E.parts.r4.part.opts, v = pick && bank[LET.indexOf(pick)];
+    if (p.lay === "l1") { body = pic(x.src, q.img, "Задание " + x.num); btns = choiceBtns(x, ["1", "0"], done); }
+    else if (p.lay === "r1") { body = `<div class="x-r1">${pic(x.src, q.img, "Задание " + x.num)}<span class="x-zh x-big">${zh(q.word, { links: done })}</span></div>`; btns = choiceBtns(x, ["1", "0"], done); }
+    else if (p.lay === "l2") btns = choiceBtns(x, ["A", "B", "C"], done, (v, i) => `<span class="x-let">${v}</span>${pic(x.src, q.imgs[i], "Картинка " + v)}`);
+    else if (p.lay === "l3") btns = choiceBtns(x, LET, done);
+    else if (p.lay === "l4" || p.lay === "q3") btns = choiceBtns(x, ["A", "B", "C"], done, (v, i) => `<b>${v}</b> <span class="x-zh">${zh(q.opts[i], { links: done })}</span>`);
+    else if (p.lay === "r5") {
+      body = `<div class="x-zh x-sent">${lines(q.text, { links: done })}<div class="x-ask"><span class="x-star">★</span>${zh(q.ask, { links: done })}</div></div>`;
+      btns = choiceBtns(x, ["A", "B", "C"], done, (v, i) => `<b>${v}</b> <span class="x-zh">${zh(q.opts[i], { links: done })}</span>`);
+    }
+    else if (p.lay === "r4") {
+      const bank = E.parts[p.id].part.opts, v = pick && bank[LET.indexOf(pick)];
       body = `<div class="x-zh x-sent">${lines(q.text, { links: done, fill: v ? zh(v) : done ? zh(bank[LET.indexOf(q.ans)]) : "" })}</div>`;
       btns = choiceBtns(x, LET, done);
     }
     else { body = `<div class="x-zh x-sent">${lines(q.text, { links: done })}</div>`; btns = choiceBtns(x, LET, done); }
-    const cls = `x-q x-q-${p.id}${pick != null ? " answered" : ""}${done ? " x-rev " + (ok ? "ok" : "bad") : ""}`;
+    const cls = `x-q x-q-${p.lay}${pick != null ? " answered" : ""}${done ? " x-rev " + (ok ? "ok" : "bad") : ""}`;
     let rev = "";
     if (done) {
       rev = `<div class="x-verdict">${ok ? `<span class="x-tag ok">верно</span>` : `<span class="x-tag bad">твой ответ: ${label(pick)}</span> <span class="x-tag ok">правильно: ${label(q.ans)}</span>`}` +
@@ -315,7 +336,7 @@
       if (x.num <= LISTEN_N && q.s) rev += `<div class="x-script"><span class="muted small">Что звучало${q.key ? " · главное подсвечено" : ""}:</span>${dialog(q.s, { links: true, mark: q.key })}` +
         (q.t ? `<button type="button" class="btn x-frag" data-x-frag="${x.num}">▶ Послушать задание ${x.num}</button>` : "") + `</div>`;
     }
-    return `<div class="${cls}" data-x-q="${x.num}"><div class="x-qhead"><span class="x-qn">${x.num}.</span>${body}</div><div class="x-choices x-c-${p.id}" role="group" aria-label="Ответ на задание ${x.num}">${btns}</div>${rev}</div>`;
+    return `<div class="${cls}" data-x-q="${x.num}"><div class="x-qhead"><span class="x-qn">${x.num}.</span>${body}</div><div class="x-choices x-c-${p.lay}" role="group" aria-label="Ответ на задание ${x.num}">${btns}</div>${rev}</div>`;
   }
   // ---------- почему такой ответ ----------
   const plain = toks => (toks || []).map(t => typeof t === "string" ? t : Array.isArray(t) ? t[0] : "（　）").join("");
@@ -327,24 +348,32 @@
     const said = q.ru ? q_(q.ru.split(" / Вопрос: ")[0]) : "";
     let t = "";
     if (q.why) t = esc(q.why).replace(/[\u3400-\u9fff]+/g, m => `<span class="x-zhw" lang="zh">${m}</span>`);
-    else if (p.id === "l1") t = a === "1" ? `Звучит ${said} — это и нарисовано, поэтому ✓.` : `Звучит ${said}, а на картинке другое, поэтому ✗.`;
-    else if (p.id === "l2") t = `Звучит ${said} — это картинка ${a}.`;
-    else if (p.id === "l3") t = `Диалог: ${said} — к нему подходит картинка ${a}.`;
-    else if (p.id === "l4") {
+    else if (p.lay === "l1") t = a === "1" ? `Звучит ${said} — это и нарисовано, поэтому ✓.` : `Звучит ${said}, а на картинке другое, поэтому ✗.`;
+    else if (p.lay === "l2") t = `Звучит ${said} — это картинка ${a}.`;
+    else if (p.lay === "l3") t = `Диалог: ${said} — к нему подходит картинка ${a}.`;
+    else if (p.lay === "q3") {
+      const opt = q.opts[L], g = gloss(opt);
+      t = `Звучит вопрос ${said}. Подходит ответ ${a} — ${esc(plain(opt))}${g ? ` (${esc(g)})` : ""}.`;
+    }
+    else if (p.lay === "r5") {
+      const [say, ask] = (q.ru || "").split(" / ★ "), opt = q.opts[L], g = gloss(opt);
+      t = `${q_(say)} Вопрос: ${q_(ask || "")} Ответ ${a} — ${esc(plain(opt))}${g ? ` (${esc(g)})` : ""}.`;
+    }
+    else if (p.lay === "l4") {
       const [say, ask] = (q.ru || "").split(" / Вопрос: ");
       const opt = q.opts[L], g = gloss(opt);
       t = `${q_(say)} Вопрос: ${q_(ask || "")} Ответ ${a} — ${esc(plain(opt))}${g ? ` (${esc(g)})` : ""}.`;
     }
-    else if (p.id === "r1") {
+    else if (p.lay === "r1") {
       const g = gloss(q.word);
       t = `${esc(plain(q.word))}${g ? ` — ${esc(g)}` : ""}. ${a === "1" ? "Это и нарисовано, поэтому ✓." : "На картинке другое, поэтому ✗."}`;
     }
-    else if (p.id === "r2") t = `${q_((q.ru || "").replace(/[.]$/, ""))} — к этому подходит картинка ${a}.`;
-    else if (p.id === "r3") {
+    else if (p.lay === "r2") t = `${q_((q.ru || "").replace(/[.]$/, ""))} — к этому подходит картинка ${a}.`;
+    else if (p.lay === "r3") {
       const zhA = plain(part.opts[L]).replace(/[。！？.!?]+$/, ""), ruA = part.optsRu ? part.optsRu[L].replace(/[.!?]+$/, "") : "";
       t = `${q_(q.ru || "")} — ответ ${a}: ${esc(zhA)}${ruA ? ` («${esc(ruA)}»)` : ""}.`;
     }
-    else if (p.id === "r4") {
+    else if (p.lay === "r4") {
       const w = part.opts[L], g = gloss(w);
       t = `Пропущено ${a} — ${esc(plain(w))}${g ? ` (${esc(g)})` : ""}: ${q_((q.ru || "").replace(/[.]$/, ""))}.`;
     }
@@ -356,7 +385,8 @@
     return `<div class="tr-session x-exam"><p class="tr-kicker">Пробный тест HSK 1 · ${title()}</p>` +
       `<div class="fcard x-intro"><h2 class="tr-h">Как устроен тест</h2>` +
       `<ol class="x-steps"><li><b>Аудирование</b> — 20 заданий, запись идёт ${Math.round(E.total / 60)} минут, каждое задание звучит два раза.</li>` +
-      `<li><b>3 минуты</b> — проверить ответы на аудирование.</li><li><b>Чтение</b> — 20 заданий, 17 минут.</li></ol>` +
+      `<li><b>3 минуты</b> — проверить ответы на аудирование.</li><li><b>Чтение</b> — 20 заданий, ${E.read / 60} минут.</li></ol>` +
+      (fmt3(E.id) ? `<p class="x-own">Это <b>свой вариант</b>, а не официальный: задания составлены для Zidden по структуре нового HSK 1 (стандарт HSK 3.0), только на словах HSK 1. Задания озвучены моделью синтеза речи, а не человеком (вступление и номера заданий — из официальной записи HSK), а картинки к заданиям сгенерированы нейросетью — это не настоящие фотографии.</p>` : "") +
       (LOWQ.has(E.id) ? `<p class="x-lowq">У этого варианта запись глуховатая — так её записали изначально, лучшей версии нет. Слова разобрать можно, но слушать чуть труднее, чем в других вариантах.</p>` : "") +
       (mix ? `<p>Задания собраны из разных вариантов и перемешиваются заново каждый раз. Части с общими картинками или ответами берутся из одного варианта целиком.</p>` : "") +
       `<p>За каждый верный ответ — 5 баллов: до 100 за аудирование и до 100 за чтение. Зачёт — от <b>120 из 200</b>. Ответы проверяются в конце, там же разбор каждого задания с расшифровкой записи.</p>` +
@@ -378,7 +408,7 @@
       `<button type="button" class="btn${E.only ? " on" : ""}" data-x-only="1" aria-pressed="${E.only}">Только ошибки · ${wrongN}</button></div>` +
       `<label class="x-pyt"><input type="checkbox" data-x-py${E.py ? " checked" : ""}> пиньинь</label></div>` +
       `<p class="muted small">Слова в заданиях — ссылки на словарь.</p>`;
-    h += PARTS.map(p => partHTML(p, true)).join("");
+    h += E.P.map(p => partHTML(p, true)).join("");
     if (E.only && !wrongN) h += `<p class="verdict ok">Ни одной ошибки!</p>`;
     return h + `<div class="btn-row tr-end"><button type="button" class="btn-go" data-x-again>${E.id === "mix" ? "Новый случайный вариант" : "Пройти этот вариант ещё раз"}</button><button type="button" class="btn" data-x-exit data-focus>К тренажёру</button></div></div>`;
   }
@@ -469,11 +499,11 @@
       box.classList.toggle("answered", E.picks[q - 1] != null);
       // пропуск в предложении: показать выбранное слово
       if (box.classList.contains("x-q-r4")) {
-        const gin = box.querySelector(".x-gap-in"), w = E.picks[q - 1] && E.parts.r4.part.opts[LET.indexOf(E.picks[q - 1])];
+        const gin = box.querySelector(".x-gap-in"), w = E.picks[q - 1] && E.parts[E.items[q - 1].p].part.opts[LET.indexOf(E.picks[q - 1])];
         if (gin) { gin.innerHTML = w ? zh(w) : "&nbsp;"; gin.parentNode.classList.toggle("filled", !!w); }
       }
       const c = $("[data-x-count]"); if (c) c.textContent = `${E.picks.filter(p => p != null).length} / 40`;
-      const pid = E.items[q - 1].p; if (SHARED[pid]) updTaken(pid);
+      const pid = E.items[q - 1].p; if (SHARED[layOf(pid)]) updTaken(pid);
     }
     else if ("xPlay" in d) {
       if (playing()) { if (!E.strict) pauseAll(); }

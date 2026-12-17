@@ -1243,13 +1243,23 @@
       return `<button type="button" class="deck x-var${id === cur ? " on" : ""}" data-tr-var="${esc(id)}" aria-pressed="${id === cur}">` +
         `<span class="deck-t">${esc(t)}</span><span class="deck-n">${b === null ? d : `лучший ${b}${b >= 120 ? " ✓" : ""}${window.ZEXAM && window.ZEXAM.lowq(id) ? " · запись глуховатая" : ""}`}</span></button>`;
     };
-    return `<section class="tr-step"><h2 class="tr-h">Вариант</h2><div class="decks">` +
-      (list.length ? card("mix", "Случайный", "задания из разных вариантов") : "") +
-      list.map(x => card(x.id, x.id === "H10000" ? "Образец H10000" : "Вариант " + x.id, window.ZEXAM.lowq(x.id) ? "не пройден · запись глуховатая" : "не пройден")).join("") +
+    const old = list.filter(x => x.fmt !== 3), own = list.filter(x => x.fmt === 3);
+    return `<section class="tr-step"><h2 class="tr-h">Вариант</h2>` +
+      `<h3 class="tr-h3 x-fmt-h">Официальные, формат HSK 2.0</h3><div class="decks">` +
+      (old.length ? card("mix", "Случайный", "задания из разных вариантов") : "") +
+      old.map(x => card(x.id, x.id === "H10000" ? "Образец H10000" : "Вариант " + x.id, window.ZEXAM.lowq(x.id) ? "не пройден · запись глуховатая" : "не пройден")).join("") +
       card("rand", "Быстрый, из словаря", "без картинок") + `</div>` +
+      `<p class="tr-hint">Официальные пробные тесты HSK 1 (Hanban / Chinese Testing International), материалы с сайта <a href="https://studychinese.ru/hsk/1/" target="_blank" rel="noopener">studychinese.ru</a>.</p>` +
+      (own.length ? `<h3 class="tr-h3 x-fmt-h">Новый формат HSK 3.0</h3><div class="decks">` +
+        own.map(x => card(x.id, "Свой вариант " + x.id, "не пройден")).join("") + `</div>` : "") +
+      // HSK 3.0: полных официальных вариантов пока нет — только свой вариант по их структуре и официальная онлайн-демоверсия
+      `<div class="x-note"><p><b>Официальных вариантов нового HSK 3.0 (стандарт 2026 года) пока не опубликовано</b> — экзаменационный центр выложил только образцы отдельных заданий и онлайн-демоверсию. ` +
+      `${own.length ? "Вариант в формате 3.0 здесь — свой: составлен по структуре официального HSK 1 на словах HSK 1, озвучен моделью синтеза речи, а не человеком, а картинки к нему сгенерированы нейросетью. " : ""}Как только появятся настоящие варианты 3.0, они будут здесь.</p>` +
+      `<p><a href="https://hsk3demo-intl.chinesetest.cn/?p=9999903" target="_blank" rel="noopener">Официальная демоверсия HSK 3.0</a> на сайте Chinese Testing International ` +
+      `<span class="muted">(у некоторых открывается не сразу или только с компьютера)</span></p></div>` +
       (cur === "rand" ? `<p class="tr-hint">Упрощённый тест из слов словаря: без картинок и диалогов, без таймера.</p>`
         : `<label class="x-strict"><input type="checkbox" data-tr-strict${opt("hskStrict") === "true" ? " checked" : ""}> Как на экзамене: запись без паузы и перемотки</label>`) +
-      `<p class="tr-hint">Варианты — официальные пробные тесты HSK 1 (Hanban / Chinese Testing International), материалы с сайта <a href="https://studychinese.ru/hsk/1/" target="_blank" rel="noopener">studychinese.ru</a>.</p></section>`;
+      `</section>`;
   }
   function startExam() {
     const id = opt("hskVar") || (examList()[0] && examList()[0].id) || "rand";

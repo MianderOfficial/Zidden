@@ -802,7 +802,7 @@
     const isTrain = !found && state.view === "train" && window.ZTRAIN;
     if (window.ZTRAIN && window.ZTRAIN.unmount) window.ZTRAIN.unmount();
     chunkStop();
-    if (!isTrain && html.length > 60000) { mountChunked(html, seq); return; }
+    if (!isTrain && html.length > 60000) { mountChunked(html); return; }
     const pre = opt && opt.quick ? previewCut(html, 20000) : null;
     if (pre) {
       listEl.innerHTML = pre;
@@ -812,35 +812,61 @@
     listEl.innerHTML = html;
     if (isTrain) window.ZTRAIN.mount(listEl);
   }
-  // Длинный список (1000+ строк) вставляется не одним куском, а порциями по ~6 мс между кадрами.
-  // Раньше вся страница вставлялась за один раз, и на телефоне браузер секунду-две был занят:
-  // тап по кнопке меню в это время терялся или срабатывал с задержкой. Теперь между порциями
-  // браузер успевает обработать нажатия, а первая порция показывается сразу, без пустого экрана.
+  // Длинный список (1000+ строк) не вставляется целиком. Сразу рисуются первые ~2 экрана, а дальше строки
+  // добавляются по мере прокрутки — когда до конца нарисованного остаётся пара экранов. Раньше весь список
+  // (≈13 000 элементов) вставлялся сразу или фоном, и на слабом телефоне браузер секундами был занят:
+  // тап по кнопке меню срабатывал через 1–3 секунды. Теперь на странице всегда немного строк, и тап не ждёт.
   let chunk = null;
-  function chunkStop() { if (chunk) { clearTimeout(chunk.t); chunk = null; } }
-  function chunkStep(budget) {
-    const c = chunk; if (!c) return;
-    const t0 = performance.now();
-    while (c.i < c.q.length && performance.now() - t0 < budget) {
-      const [node, parent] = c.q[c.i++];
-      // большой контейнер (раздел со списком строк) — вставить пустым, а детей поставить в очередь сразу за ним
-      if (node.nodeType === 1 && node.childNodes.length > 40) {
-        const shell = node.cloneNode(false); parent.appendChild(shell);
-        c.q.splice(c.i, 0, ...Array.from(node.childNodes, ch => [ch, shell]));
-      } else parent.appendChild(node);
-    }
-    if (c.i >= c.q.length) { chunk = null; return; }
-    c.t = setTimeout(() => chunkStep(6), 0);
+  const tplCache = new Map();   // разобранная разметка списков: при повторном заходе не разбирать заново
+  function chunkStop() {
+    if (!chunk) return;
+    if (chunk.io) chunk.io.disconnect();
+    cancelAnimationFrame(chunk.raf);
+    if (chunk.sentinel) chunk.sentinel.remove();
+    chunk = null;
   }
-  function mountChunked(html, seq) {
-    const tpl = document.createElement("template");
-    tpl.innerHTML = html;
+  // добавить следующие n узлов (n = Infinity — всё)
+  function chunkStep(n) {
+    const c = chunk; if (!c) return;
+    let left = n;
+    while (c.i < c.q.length && left > 0) {
+      const [node, parent] = c.q[c.i++];
+      const put = x => parent === listEl ? listEl.insertBefore(x, c.sentinel) : parent.appendChild(x);
+      // большой контейнер (раздел со списком строк) — вставить пустым, а детей поставить в очередь сразу за ним
+      // (в т. ч. раздел с подгруппами: делим, пока внутри больше ~20 строк)
+      const rows = node.nodeType === 1 ? (node.classList.contains("row") ? 1 : node.getElementsByClassName("row").length) : 0;
+      if (rows > 20 && node.childNodes.length > 1) {
+        const shell = node.cloneNode(false); put(shell);
+        c.q.splice(c.i, 0, ...Array.from(node.childNodes, ch => [ch, shell]));
+      } else { put(node.cloneNode(true)); left -= Math.max(rows, node.nodeType === 1 ? 1 : 0); }
+    }
+    if (c.i >= c.q.length) chunkStop();
+  }
+  // пока «маячок» в конце нарисованного близко к экрану — дорисовывать порциями, по одной за кадр
+  function chunkPump() {
+    const c = chunk; if (!c) return;
+    const r = c.sentinel.getBoundingClientRect();
+    if (r.top > innerHeight * 3) return;
+    chunkStep(40);
+    if (chunk) chunk.raf = requestAnimationFrame(chunkPump);
+  }
+  function mountChunked(html) {
+    let tpl = tplCache.get(html);
+    if (!tpl) {
+      tpl = document.createElement("template"); tpl.innerHTML = html;
+      tplCache.set(html, tpl); if (tplCache.size > 6) tplCache.delete(tplCache.keys().next().value);
+    }
     listEl.textContent = "";
-    chunk = { q: Array.from(tpl.content.childNodes, n => [n, listEl]), i: 0, t: 0, seq };
-    chunkStep(12);   // первая порция — в этом же кадре, чтобы экран не мигал пустым
+    const sentinel = document.createElement("div"); sentinel.className = "list-more"; sentinel.setAttribute("aria-hidden", "true");
+    listEl.appendChild(sentinel);
+    chunk = { q: Array.from(tpl.content.childNodes, n => [n, listEl]), i: 0, sentinel, raf: 0, io: null };
+    chunkStep(60);   // первые экраны — сразу, чтобы не было пустоты
+    if (!chunk) return;
+    chunk.io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) chunkPump(); }, { rootMargin: "0px 0px 200% 0px" });
+    chunk.io.observe(sentinel);
   }
   // дорисовать всё сразу (нужно перед переходом к якорю ниже по странице)
-  function chunkFlush() { while (chunk) chunkStep(1e9); }
+  function chunkFlush() { if (chunk) chunkStep(Infinity); }
   function renderViews() {
     const vis = visible();
     const counts = {
@@ -1845,6 +1871,7 @@
       e.preventDefault();
       state.view = "cat"; state.q = ""; $("#q").value = ""; store.set("view", "cat");
       clearHash(); render();
+      chunkFlush();
       const el = document.getElementById("c-" + t.dataset.gotoCat.replace(".", "-"));
       if (el) el.scrollIntoView();
     } else if (t.dataset.gotoRule) {
@@ -1955,6 +1982,7 @@
   // плавная прокрутка своей анимацией: одинаково мягко и на короткой, и на очень длинной странице
   let jumpAnim = 0;
   function jumpTo(down) {
+    if (down) chunkFlush();   // «в самый низ» — значит дорисовать список до конца
     const el = scroller(), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const getY = () => el ? el.scrollTop : scrollY;
     const maxY = () => (el ? el.scrollHeight - el.clientHeight : document.documentElement.scrollHeight - innerHeight);

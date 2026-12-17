@@ -1007,7 +1007,7 @@ html[data-theme="dark"] .x-pic { mix-blend-mode: normal; background: #fff; borde
 .x-c-l2 .x-ch { flex-direction: column; padding: 8px; gap: 4px; }
 .x-c-l2 .x-pic { max-height: 110px; }
 .x-ch.on .x-pic { mix-blend-mode: normal; }
-.x-c-l4 .x-ch-rich { flex: 1 1 150px; justify-content: flex-start; }
+.x-c-l4 .x-ch-rich, .x-c-q3 .x-ch-rich, .x-c-r5 .x-ch-rich { flex: 1 1 150px; justify-content: flex-start; }
 .x-foot { margin: 8px 0 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .x-review-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 .seg-btns { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1267,3 +1267,16 @@ s.wrong a.lk { color: inherit; border-bottom: 0; text-decoration: inherit; }
 .pill[aria-pressed="true"] { background: var(--pen-soft); border-color: var(--pen); color: var(--pen); font-weight: 600; }
 .pill[aria-pressed="true"]::before { content: "✓"; margin-right: 6px; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .pill { transition: none; } }
+.list-more { height: 1px; }
+/* пояснение про форматы HSK 2.0 / 3.0 под вариантами пробного теста */
+.x-note { margin-top: 12px; padding: 10px 14px; border-left: 3px solid var(--pen); background: var(--pen-soft); border-radius: 0 8px 8px 0; font-size: 14.5px; max-width: 72ch; }
+.x-note p { margin: 0 0 6px; }
+.x-note p:last-child { margin: 0; }
+.x-fmt-h { margin: 14px 0 8px; font-size: 15px; color: var(--muted, #666); font-weight: 600; }
+.x-ask { margin-top: 8px; font-size: .95em; }
+.x-star { color: var(--seal, #c33); margin-right: 6px; font-size: .9em; }
+.x-own { padding: 8px 12px; border-left: 3px solid var(--pen); background: var(--pen-soft); border-radius: 0 8px 8px 0; font-size: 15px; }
+/* фото (свой вариант HSK 3.0): во всю ширину карточки */
+.x-pic.x-photo, .x-opt .x-pic.x-photo, .x-c-l2 .x-pic.x-photo, .x-pics3 .x-pic.x-photo { width: 100%; max-height: none; aspect-ratio: 6 / 5; object-fit: cover; border-radius: 6px; mix-blend-mode: normal; }
+html[data-theme="dark"] .x-pic.x-photo { padding: 0; background: none; filter: none; }
+.x-grid6 .x-pic.x-photo { max-width: 240px; margin: 0 auto; }

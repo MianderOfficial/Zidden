@@ -490,7 +490,7 @@
       let str = "";
       for (let k = 0; k < n; k++) {
         // неполная копия (две записи столкнулись) — не застреваем: свой прогресс цел в браузере, просто перезапишем копию
-        if (typeof parts[k] !== "string") { log(`на Диске неполная копия (нет куска ${k + 1} из ${n}) — подождём и прочитаем ещё раз`); throw new Error("race"); }
+        if (typeof parts[k] !== "string") { log(`на Диске неполная копия (нет куска ${k + 1} из ${n})`); throw new Error("partial"); }
         str += parts[k];
       }
       log(`прочитано с Диска: ${n} кусков, ${str.length} символов`);
@@ -506,7 +506,10 @@
       const dev = devId(), slot = seenSlot === dev + "a" ? dev + "b" : dev + "a";
       for (let k = 0; k < n; k++) {
         const path = `${DIR}/${slot}-${String(k).padStart(3, "0")}`, props = { v: ver, i: String(k), d: data.slice(k * CH, (k + 1) * CH) };
-        if (!(await patch(path, props))) { await mkdir(path); await patch(path, props); }
+        // новую папку Диск иногда «видит» не сразу — повторяем, и если кусок так и не записался, не пишем оглавление
+        let ok = await patch(path, props);
+        for (let t = 0; !ok && t < 4; t++) { if (!t) await mkdir(path); else await new Promise(r => setTimeout(r, 400 * t)); ok = await patch(path, props); }
+        if (!ok) throw new Error(`записать кусок ${k + 1} из ${n}: папка не создалась`);
       }
       // Пока мы читали и писали, другое устройство могло успеть сохранить своё. Тогда не затираем его копию,
       // а начинаем заново: прочитаем его версию, объединим и только потом запишем.
@@ -526,10 +529,17 @@
       busy = true; clearTimeout(timer); lastErr = "";
       log(`синхронизация (${why})…`);
       try {
+        let skipPull = false;
         for (let tries = 1; ; tries++) {
           try {
             seen = ""; seenSlot = "";
-            const x = await pull();
+            const x = await pull().catch(e => {
+              // копия на Диске повреждена (не хватает куска — запись когда-то прервалась): прочитать её нельзя,
+              // и ждать бесполезно. Свой прогресс цел в браузере — записываем его поверх, и синхронизация снова работает.
+              if (e.message === "partial" && skipPull) { log("копия на Диске повреждена — заменяем её прогрессом с этого устройства"); return null; }
+              if (e.message === "partial") { skipPull = true; throw new Error("race"); }
+              throw e;
+            });
             if (x && x.v === 1 && typeof x.cards === "object") { const r = mergeProgress(x); log(`объединено: новых ${r.added}, обновлено ${r.newer}, без изменений ${r.same}`); Z.store.set("srs", db); }
             await push();
             break;

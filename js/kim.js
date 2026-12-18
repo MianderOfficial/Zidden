@@ -190,16 +190,22 @@
     }
     // баллы — красной ручкой внизу бланка
     const total = d.li + d.re, pass = total >= 120;
-    g.save(); g.translate(S.score[0], S.score[1]); g.rotate(-0.018);
+    // строка баллов: сначала меряем ширину, потом вписываем между чёрным квадратом и правым краем
+    const line = draw => {
+      let x = 0;
+      const put = (t, font) => { g.font = font; if (draw) g.fillText(t, x, 0); x += g.measureText(t).width; };
+      const zh = t => put(t, `58px ${KAI}`), num = t => put(t, `bold 60px ${HAND}`), sp = w => { x += w; };
+      zh("听力"); sp(14); num(String(d.li)); sp(56); zh("阅读"); sp(14); num(String(d.re)); sp(56); zh("总分"); sp(44);
+      const x0 = x; num(String(total)); const x1 = x; sp(44); zh("/"); sp(10); num("200"); sp(56);
+      if (draw) { g.lineWidth = 3.5; g.beginPath(); g.ellipse((x0 + x1) / 2, -20, (x1 - x0) / 2 + 30, 46, -0.05, 0.25, Math.PI * 2 + 0.1); g.stroke(); }   // обвёл итог
+      put(pass ? "合格" : "不合格", `bold 70px ${KAI}`);
+      if (draw && pass) { g.lineWidth = 5; g.beginPath(); g.moveTo(x + 18, -24); g.lineTo(x + 38, 0); g.lineTo(x + 84, -58); g.stroke(); }   // галочка
+      return x + (pass ? 90 : 0);
+    };
+    const L0 = 175, R0 = 1500, wd = line(false), k = Math.min(1, (R0 - L0) / wd);
+    g.save(); g.translate(Math.max(L0, (L0 + R0 - wd * k) / 2), S.score[1]); g.rotate(-0.018); g.scale(k, k);
     g.fillStyle = g.strokeStyle = "#c4161c"; g.textAlign = "left"; g.textBaseline = "alphabetic";
-    let x = 0;
-    const put = (t, font) => { g.font = font; g.fillText(t, x, 0); x += g.measureText(t).width; };
-    const zh = t => put(t, `58px ${KAI}`), num = t => put(t, `bold 60px ${HAND}`), sp = w => { x += w; };
-    zh("听力"); sp(14); num(String(d.li)); sp(60); zh("阅读"); sp(14); num(String(d.re)); sp(60); zh("总分"); sp(14);
-    sp(36); const x0 = x; num(String(total)); const x1 = x; sp(46); zh("/"); sp(10); num("200"); sp(60);
-    g.lineWidth = 3.5; g.beginPath(); g.ellipse((x0 + x1) / 2, -20, (x1 - x0) / 2 + 30, 46, -0.05, 0.25, Math.PI * 2 + 0.1); g.stroke();   // обвёл итог
-    put(pass ? "合格" : "不合格", `bold 70px ${KAI}`);
-    if (pass) { g.lineWidth = 5; g.beginPath(); g.moveTo(x + 18, -24); g.lineTo(x + 38, 0); g.lineTo(x + 84, -58); g.stroke(); }   // галочка
+    line(true);
     g.restore();
   }
   new MutationObserver(() => document.querySelectorAll("canvas[data-kim-sheet]:not([data-done])").forEach(paint))

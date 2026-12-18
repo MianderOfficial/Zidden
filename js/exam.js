@@ -203,7 +203,7 @@
   function toRead() { pauseAll(); E.phase = "read"; E.end = Date.now() + E.read * 1000; api.redraw(); api.toTop(); }
   function finish(auto) {
     pauseAll();
-    const sec = E.t0 ? Math.round((Date.now() - E.t0) / 1000) : 0;
+    const sec = E.strict ? (E.t0 ? Math.round((Date.now() - E.t0) / 1000) : 0) : Math.round(elapsed());
     // как на экзамене: каждый раздел — 100 баллов, делённые поровну на его задания (HSK 1: 20 + 20 → по 5), итог — сумма, округление до целого
     let liOk = 0, reOk = 0, liN = 0, reN = 0, ok = 0;
     E.items.forEach((x, k) => { const r = E.picks[k] === x.q.ans; if (r) ok++; if (x.num <= LISTEN_N) { liN++; liOk += r; } else { reN++; reOk += r; } });
@@ -225,7 +225,7 @@
     const bar = `<div class="x-bar" data-x-bar><div class="x-bar-row">` +
       `<button type="button" class="btn" data-x-exit>✕ Выйти</button>` +
       `<span class="x-phase">${E.phase === "listen" ? "Аудирование" : E.phase === "fill" ? "Проверь ответы" : "Чтение"}</span>` +
-      `<span class="x-clock" data-x-clock>${clockText()}</span>` +
+      `<span class="x-clock${E.strict ? "" : " x-sw"}" data-x-clock>${clockText()}</span>` +
       `<span class="x-count" data-x-count>${n} / 40</span>` +
       (E.phase === "listen" || E.phase === "fill" ? `<button type="button" class="btn x-toread" data-x-to-read>К чтению →</button>` : "") +
       (E.strict ? `<span class="x-pyt x-pyoff" title="В режиме экзамена пиньинь не показывается">пиньинь</span>`
@@ -236,12 +236,15 @@
       `</div>`;
     const body = E.P.filter(p => p.sec === sec).map(p => partHTML(p, false)).join("");
     let foot;
-    if (E.phase === "listen") foot = `<div class="x-foot"><p class="muted small">Когда запись закончится, будет 3 минуты, чтобы проверить ответы, потом начнётся чтение. Если всё уже отмечено, можно перейти к чтению сразу — кнопкой «К чтению» вверху или здесь.</p><button type="button" class="btn-go" data-x-to-read>Перейти к чтению</button></div>`;
-    else if (E.phase === "fill") foot = `<div class="x-foot"><p class="muted small">Аудирование закончилось. Проверь ответы — чтение начнётся само, когда время выйдет.</p><button type="button" class="btn-go" data-x-to-read>Начать чтение сейчас</button></div>`;
+    if (E.phase === "listen") foot = `<div class="x-foot"><p class="muted small">${E.strict ? "Когда запись закончится, будет 3 минуты, чтобы проверить ответы, потом начнётся чтение." : "Время не ограничено: когда закончишь с аудированием, переходи к чтению сам."} Если всё уже отмечено, можно перейти к чтению сразу — кнопкой «К чтению» вверху или здесь.</p><button type="button" class="btn-go" data-x-to-read>Перейти к чтению</button></div>`;
+    else if (E.phase === "fill") foot = `<div class="x-foot"><p class="muted small">Аудирование закончилось. ${E.strict ? "Проверь ответы — чтение начнётся само, когда время выйдет." : "Проверь ответы и переходи к чтению, когда будешь готов."}</p><button type="button" class="btn-go" data-x-to-read>Начать чтение сейчас</button></div>`;
     else foot = `<div class="x-foot"><button type="button" class="btn-go" data-x-finish>Закончить тест</button></div>`;
     return `<div class="tr-session x-exam${E.py ? "" : " x-nopy"}" data-mode="exam"><p class="tr-kicker">Пробный тест HSK 1 · ${title()}</p>${bar}${body}${foot}</div>`;
   }
+  // тренировка (без режима экзамена): вместо обратного отсчёта — секундомер; идёт с первого нажатия ▶ и не останавливается до конца теста
+  const elapsed = () => E.sw0 ? (Date.now() - E.sw0) / 1000 : 0;
   function clockText() {
+    if (!E.strict) return `прошло ${mmss(elapsed())}`;
     if (E.phase === "listen") return `осталось ~${mmss(E.total - vtime() + FILL)}`;
     return `осталось ${mmss((E.end - Date.now()) / 1000)}`;
   }
@@ -279,8 +282,8 @@
     // общие варианты ответа
     const tk = done ? new Set() : taken(p.id), tc = i => tk.has(LET[i]) ? " x-taken" : "";
     if (p.lay === "l3" || p.lay === "r2") h += `<div class="x-grid6" data-x-opts="${p.id}">${part.opts.map((nm, i) => `<figure class="x-opt${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span>${pic(src, nm, "Картинка " + LET[i])}</figure>`).join("")}</div>`;
-    if (p.lay === "r3") h += `<div class="x-answers" data-x-opts="r3">${part.opts.map((t, i) => `<div class="x-ansl${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span><span class="x-zh">${zh(t, { links: done })}</span></div>`).join("")}</div>`;
-    if (p.lay === "r4") h += `<div class="x-bank" data-x-opts="r4">${part.opts.map((t, i) => `<span class="x-word${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span><span class="x-zh">${zh(t, { links: done })}</span></span>`).join("")}</div>`;
+    if (p.lay === "r3") h += `<div class="x-answers" data-x-opts="${p.id}">${part.opts.map((t, i) => `<div class="x-ansl${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span><span class="x-zh">${zh(t, { links: done })}</span></div>`).join("")}</div>`;
+    if (p.lay === "r4") h += `<div class="x-bank" data-x-opts="${p.id}">${part.opts.map((t, i) => `<span class="x-word${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span><span class="x-zh">${zh(t, { links: done })}</span></span>`).join("")}</div>`;
     if (part.exAns && !done) h += `<p class="muted small x-exnote">${part.exAns} уже использован в примере.</p>`;
     h += list.map(x => qHTML(p, x, done)).join("");
     return h + `</section>`;
@@ -390,7 +393,7 @@
       (LOWQ.has(E.id) ? `<p class="x-lowq">У этого варианта запись глуховатая — так её записали изначально, лучшей версии нет. Слова разобрать можно, но слушать чуть труднее, чем в других вариантах.</p>` : "") +
       (mix ? `<p>Задания собраны из разных вариантов и перемешиваются заново каждый раз. Части с общими картинками или ответами берутся из одного варианта целиком.</p>` : "") +
       `<p>За каждый верный ответ — 5 баллов: до 100 за аудирование и до 100 за чтение. Зачёт — от <b>120 из 200</b>. Ответы проверяются в конце, там же разбор каждого задания с расшифровкой записи.</p>` +
-      `<p class="muted small">${E.strict ? "Режим как на экзамене: после 5-секундного отсчёта запись пойдёт сама, остановить или перемотать её нельзя." : "Запись включаешь сам кнопкой ▶, когда будешь готов; её можно ставить на паузу и перематывать ползунком. Чтобы было как на экзамене, включи «без паузы и перемотки» перед началом."} ${E.strict ? "Пиньиня над иероглифами нет — как на экзамене по своим силам; в разборе после теста его можно включить." : "Пиньинь над иероглифами можно скрыть галочкой в верхней строке."}</p>` +
+      `<p class="muted small">${E.strict ? "Режим как на экзамене: после 5-секундного отсчёта запись пойдёт сама, остановить или перемотать её нельзя." : "Запись включаешь сам кнопкой ▶, когда будешь готов; её можно ставить на паузу и перематывать ползунком. Это тренировка, поэтому время не ограничено: вместо обратного отсчёта вверху идёт секундомер — он запускается кнопкой ▶ и идёт до конца теста, чтобы в конце было видно, сколько всё заняло. Чтобы было как на экзамене, включи «без паузы и перемотки» перед началом."} ${E.strict ? "Пиньиня над иероглифами нет — как на экзамене по своим силам; в разборе после теста его можно включить." : "Пиньинь над иероглифами можно скрыть галочкой в верхней строке."}</p>` +
       `<p class="muted small">Надень наушники или включи звук.</p></div>` +
       `<div class="btn-row tr-end"><button type="button" class="btn-go" data-x-begin data-focus>${E.strict ? "Начать аудирование" : "К заданиям"}</button><button type="button" class="btn" data-x-exit>Назад</button></div></div>`;
   }
@@ -402,7 +405,7 @@
       (E.auto ? `<p class="tr-hint">Время на чтение вышло — тест закончился сам.</p>` : "") +
       `<div class="tr-summary"><div class="tr-stat"><span class="v">${li}</span><span class="t">аудирование из 100</span></div>` +
       `<div class="tr-stat"><span class="v">${re}</span><span class="t">чтение из 100</span></div>` +
-      `<div class="tr-stat"><span class="v">${Math.max(1, Math.round(sec / 60))} мин</span><span class="t">заняло</span></div></div>` +
+      `<div class="tr-stat"><span class="v">${E.strict ? Math.max(1, Math.round(sec / 60)) + " мин" : mmss(sec)}</span><span class="t">${E.strict ? "заняло" : "заняло (от запуска записи)"}</span></div></div>` +
       `<p class="muted small">Считается как на HSK 1: каждый раздел оценивается из 100, итог — их сумма. Минимума по отдельному разделу нет: важно набрать от 120 в сумме.</p>` +
       `<div class="x-review-bar"><h3 class="tr-h3">Разбор</h3><div class="seg-btns"><button type="button" class="btn${E.only ? "" : " on"}" data-x-only="0" aria-pressed="${!E.only}">Все задания</button>` +
       `<button type="button" class="btn${E.only ? " on" : ""}" data-x-only="1" aria-pressed="${E.only}">Только ошибки · ${wrongN}</button></div>` +
@@ -419,7 +422,7 @@
     if (!E) return;
     if (!root || !root.isConnected) { if (playing()) pauseAll(); return; }
     const c = $("[data-x-clock]"); if (c) c.textContent = clockText();
-    if ((E.phase === "fill" || E.phase === "read") && Date.now() >= E.end) { if (E.phase === "fill") toRead(); else finish(true); }
+    if (E.strict && (E.phase === "fill" || E.phase === "read") && Date.now() >= E.end) { if (E.phase === "fill") toRead(); else finish(true); }
   }
   function curQ() {
     const v = vtime();
@@ -507,7 +510,7 @@
     }
     else if ("xPlay" in d) {
       if (playing()) { if (!E.strict) pauseAll(); }
-      else if (E.gapTimer == null) { const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
+      else if (E.gapTimer == null) { if (!E.strict && !E.sw0) E.sw0 = Date.now(); const p = audio.play(); if (p && p.catch) p.catch(() => {}); }
       updPlayer();
     }
     else if (d.xSeek) { clearTimeout(E.gapTimer); E.gapTimer = null; seekV(vtime() + +d.xSeek); }

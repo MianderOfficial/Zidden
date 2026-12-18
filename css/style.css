@@ -1280,3 +1280,4 @@ s.wrong a.lk { color: inherit; border-bottom: 0; text-decoration: inherit; }
 .x-pic.x-photo, .x-opt .x-pic.x-photo, .x-c-l2 .x-pic.x-photo, .x-pics3 .x-pic.x-photo { width: 100%; max-height: none; aspect-ratio: 6 / 5; object-fit: cover; border-radius: 6px; mix-blend-mode: normal; }
 html[data-theme="dark"] .x-pic.x-photo { padding: 0; background: none; filter: none; }
 .x-grid6 .x-pic.x-photo { max-width: 240px; margin: 0 auto; }
+.x-clock.x-sw { color: var(--muted, #666); font-weight: 500; }

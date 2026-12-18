@@ -1303,3 +1303,11 @@ html[data-theme="dark"] .x-pic.x-photo { padding: 0; background: none; filter: n
 .kim-res { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .kim-zh { font-size: 30px; letter-spacing: .04em; }
 .kim-py { color: var(--muted, #888); font-size: 15px; }
+.kim-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.kim-tip { color: #c9cfdc; font-size: 13px; }
+html.kim-lock, html.kim-lock body { overflow: hidden; }
+.kim-wrap.kim-full { position: fixed; inset: 0; z-index: 1000; margin: 0; padding: 12px; background: rgba(12,16,26,.94);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: auto; }
+.kim-full .kim-bar { width: min(100%, calc((100vh - 80px) * 1653 / 755)); }
+.kim-full .kim { min-width: 0; width: min(100%, calc((100vh - 80px) * 1653 / 755)); }
+@media (max-aspect-ratio: 1/1) { .kim-full .kim { min-width: 900px; } .kim-wrap.kim-full { align-items: flex-start; } }

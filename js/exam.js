@@ -537,10 +537,10 @@
       updPlayer();
     }
     else if (d.xSeek) { clearTimeout(E.gapTimer); E.gapTimer = null; seekV(vtime() + +d.xSeek); }
-    else if ("xBegin" in d) begin();
+    else if ("xBegin" in d) { window.ZKIM && window.ZKIM.reset(); begin(); }
     else if ("xCard" in d) { E.phase = "card"; api.redraw(); api.toTop(); requestAnimationFrame(() => window.ZKIM && window.ZKIM.mount(root)); }
     else if ("xExit" in d) {
-      const go = () => { stopAll(); api.stop(); };
+      const go = () => { window.ZKIM && window.ZKIM.reset(); stopAll(); api.stop(); };
       if (E.phase === "listen" || E.phase === "fill" || E.phase === "read") zAsk({ text: "Выйти из теста? Ответы не сохранятся.", ok: "Выйти", cancel: "Остаться" }).then(y => y && go());
       else go();
     }

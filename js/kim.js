@@ -16,6 +16,7 @@
   const pct = (v, of) => (v / of * 100).toFixed(3) + "%";
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+  let FULL = false;   // бланк развёрнут на весь экран
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return {}; } }
   function save(st) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} }
 
@@ -47,7 +48,10 @@
            `<canvas data-kim-pad="${k}" aria-label="${k === "en" ? "Имя латиницей — напиши от руки" : "Имя по-китайски — напиши от руки"}"></canvas>` +
            `<button type="button" class="kim-clear" data-kim-clear="${k}" title="Стереть">стереть</button></div>`;
     }
-    return `<div class="kim-wrap"><div class="kim" style="aspect-ratio:${W}/${H}"><img src="hsk/kim/card.webp" alt="Бланк ответов HSK 1: сведения о кандидате" draggable="false">${o}</div></div>` +
+    return `<div class="kim-wrap${FULL ? " kim-full" : ""}">` +
+      `<div class="kim-bar"><button type="button" class="btn kim-zoom" data-kim-full>${FULL ? "Свернуть бланк" : "⛶ Бланк на весь экран"}</button>` +
+      (FULL ? `<span class="kim-tip">Esc — свернуть</span>` : "") + `</div>` +
+      `<div class="kim" style="aspect-ratio:${W}/${H}"><img src="hsk/kim/card.webp" alt="Бланк ответов HSK 1: сведения о кандидате" draggable="false">${o}</div></div>` +
       `<div class="kim-help"><label class="kim-lab">Как пишется твоё имя по-китайски?` +
       `<input type="text" class="kim-in" data-kim-name placeholder="Например: Михаил Науменко" value="${esc(st.ru || "")}" autocomplete="off"></label>` +
       `<div class="kim-out" data-kim-out>${outHTML(st.ru || "")}</div></div>`;
@@ -115,7 +119,7 @@
   }
 
   document.addEventListener("click", e => {
-    const t = e.target.closest("[data-kim-age],[data-kim-sex],[data-kim-clear]");
+    const t = e.target.closest("[data-kim-age],[data-kim-sex],[data-kim-clear],[data-kim-full]");
     if (!t || !t.closest(".kim-wrap")) return;
     const st = load(), root = t.closest(".kim-wrap").parentNode;
     if (t.dataset.kimClear) {
@@ -123,6 +127,7 @@
       const cv = root.querySelector(`canvas[data-kim-pad="${t.dataset.kimClear}"]`); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);
       return;
     }
+    if ("kimFull" in t.dataset) { setFull(root, !FULL); return; }
     if (t.dataset.kimSex) st.g = st.g === t.dataset.kimSex ? "" : t.dataset.kimSex;
     else { const r = +t.dataset.kimAge, a = (st.age || "  ").padEnd(2, " ").split(""); a[r] = a[r] === t.dataset.v ? " " : t.dataset.v; st.age = a.join(""); }
     save(st);
@@ -130,11 +135,26 @@
     // перерисовать только бланк, рисунки на холстах сохранены и восстановятся
     wrap.replaceWith(tmp.querySelector(".kim-wrap")); mount(root);
   });
+  function redraw(root) {
+    const wrap = root.querySelector(".kim-wrap"), tmp = document.createElement("div"); tmp.innerHTML = html();
+    wrap.replaceWith(tmp.querySelector(".kim-wrap")); mount(root);
+  }
+  function setFull(root, on) {
+    FULL = on; document.documentElement.classList.toggle("kim-lock", on);
+    redraw(root);
+    const b = root.querySelector("[data-kim-full]"); if (b) b.focus();
+  }
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || !FULL) return;
+    const w = document.querySelector(".kim-wrap.kim-full"); if (w) { e.preventDefault(); e.stopPropagation(); setFull(w.parentNode, false); }
+  }, true);
+  window.addEventListener("resize", () => { const w = document.querySelector(".kim-wrap.kim-full"); if (w) redraw(w.parentNode); });
   document.addEventListener("input", e => {
     const t = e.target.closest("[data-kim-name]"); if (!t) return;
     const st = load(); st.ru = t.value; save(st);
     const out = t.closest(".kim-help").querySelector("[data-kim-out]"); if (out) out.innerHTML = outHTML(t.value);
   });
 
-  window.ZKIM = { html, mount, translit: s => outHTML(s) };
+  function reset() { if (FULL) { FULL = false; document.documentElement.classList.remove("kim-lock"); } }
+  window.ZKIM = { reset, html, mount, translit: s => outHTML(s) };
 })();

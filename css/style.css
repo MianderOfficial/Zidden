@@ -1311,3 +1311,10 @@ html.kim-lock, html.kim-lock body { overflow: hidden; }
 .kim-full .kim-bar { width: min(100%, calc((100vh - 80px) * 1653 / 755)); }
 .kim-full .kim { min-width: 0; width: min(100%, calc((100vh - 80px) * 1653 / 755)); }
 @media (max-aspect-ratio: 1/1) { .kim-full .kim { min-width: 900px; } .kim-wrap.kim-full { align-items: flex-start; } }
+.kim-sheet-wrap { margin: 10px 0 22px; }
+.kim-sheet { display: block; width: 100%; max-width: 820px; height: auto; border-radius: 6px; box-shadow: 0 1px 8px rgba(0,0,0,.28); background: #fff; }
+.kim-sheet-wrap .kim-bar { flex-wrap: wrap; }
+.kim-sheet-wrap.kim-full { position: fixed; inset: 0; z-index: 1000; margin: 0; padding: 12px; background: rgba(12,16,26,.94); overflow: auto;
+  display: flex; flex-direction: column; align-items: center; }
+.kim-sheet-wrap.kim-full .kim-bar, .kim-sheet-wrap.kim-full .kim-sheet { width: min(100%, 1250px); max-width: none; }
+.kim-sheet-wrap.kim-full .kim-sheet { flex: none; }

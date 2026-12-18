@@ -155,6 +155,72 @@
     const out = t.closest(".kim-help").querySelector("[data-kim-out]"); if (out) out.innerHTML = outHTML(t.value);
   });
 
-  function reset() { if (FULL) { FULL = false; document.documentElement.classList.remove("kim-lock"); } }
-  window.ZKIM = { reset, html, mount, translit: s => outHTML(s) };
+  // ---------- полный бланк с ответами для результата ----------
+  // d = { f: 2|3, picks: {номер: "A".."F" | "1" | "0"}, li, re }
+  function sheetHTML(d) {
+    return `<div class="kim-sheet-wrap"><div class="kim-bar"><button type="button" class="btn kim-zoom" data-kim-sfull>⛶ Бланк на весь экран</button>` +
+      `<button type="button" class="btn" data-kim-save>Скачать бланк</button><span class="kim-tip"></span></div>` +
+      `<canvas class="kim-sheet" data-kim-sheet='${esc(JSON.stringify(d))}' role="img" aria-label="Заполненный бланк ответов: ${d.li + d.re} из 200"></canvas></div>`;
+  }
+  const imgCache = {};
+  function img(src) {
+    return imgCache[src] || (imgCache[src] = new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = src; }));
+  }
+  const HAND = '"Segoe Print", "Bradley Hand", "Comic Sans MS", cursive';
+  const KAI = 'KaiTi, STKaiti, "Kaiti SC", "Kaiti TC", "AR PL UKai CN", "Noto Serif CJK SC", serif';
+  async function paint(cv) {
+    if (cv.dataset.done) return; cv.dataset.done = "1";
+    const d = JSON.parse(cv.dataset.kimSheet), S = window.ZSHEET, st = load();
+    cv.width = S.w; cv.height = S.h;
+    const g = cv.getContext("2d");
+    g.drawImage(await img(`hsk/kim/sheet${d.f}.webp`), 0, 0);
+    const box = (x, y) => { g.fillStyle = "#1b1b1b"; g.fillRect(x - 18, y - 8, 36, 16); };
+    const dig = (x, y, t) => { g.fillStyle = "#1d2433"; g.font = `600 24px ${HAND}`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(t, x, y); };
+    // шапка — как заполнил перед тестом
+    for (const [cx, rows, bx, val] of FIX) rows.forEach((y, i) => { dig(cx, y, val[i]); box(bx[+val[i]], y); });
+    (st.age || "").split("").forEach((c, r) => { if (c.trim() && AGE_Y[r]) { dig(979, AGE_Y[r], c); box(BX[+c], AGE_Y[r]); } });
+    if (st.g) box(st.g === "m" ? 1160 : 1355, 696);
+    for (const k of ["en", "zh"]) if (st[k]) { const [x, y, w, h] = NAME_BOX[k]; try { g.drawImage(await img(st[k]), x, y, w, h); } catch (e) {} }
+    // ответы
+    const pos = S["f" + d.f];
+    for (const [n, v] of Object.entries(d.picks || {})) {
+      const xs = pos[n]; if (!xs || v == null) continue;
+      const i = v === "1" ? 0 : v === "0" ? 1 : v.charCodeAt(0) - 65;
+      if (xs[i]) box(xs[i][0], xs[i][1]);
+    }
+    // баллы — красной ручкой внизу бланка
+    const total = d.li + d.re, pass = total >= 120;
+    g.save(); g.translate(S.score[0], S.score[1]); g.rotate(-0.018);
+    g.fillStyle = g.strokeStyle = "#c4161c"; g.textAlign = "left"; g.textBaseline = "alphabetic";
+    let x = 0;
+    const put = (t, font) => { g.font = font; g.fillText(t, x, 0); x += g.measureText(t).width; };
+    const zh = t => put(t, `58px ${KAI}`), num = t => put(t, `bold 60px ${HAND}`), sp = w => { x += w; };
+    zh("听力"); sp(14); num(String(d.li)); sp(60); zh("阅读"); sp(14); num(String(d.re)); sp(60); zh("总分"); sp(14);
+    sp(36); const x0 = x; num(String(total)); const x1 = x; sp(46); zh("/"); sp(10); num("200"); sp(60);
+    g.lineWidth = 3.5; g.beginPath(); g.ellipse((x0 + x1) / 2, -20, (x1 - x0) / 2 + 30, 46, -0.05, 0.25, Math.PI * 2 + 0.1); g.stroke();   // обвёл итог
+    put(pass ? "合格" : "不合格", `bold 70px ${KAI}`);
+    if (pass) { g.lineWidth = 5; g.beginPath(); g.moveTo(x + 18, -24); g.lineTo(x + 38, 0); g.lineTo(x + 84, -58); g.stroke(); }   // галочка
+    g.restore();
+  }
+  new MutationObserver(() => document.querySelectorAll("canvas[data-kim-sheet]:not([data-done])").forEach(paint))
+    .observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("click", e => {
+    const t = e.target.closest("[data-kim-sfull],[data-kim-save]"); if (!t) return;
+    const wrap = t.closest(".kim-sheet-wrap"), cv = wrap.querySelector("canvas");
+    if ("kimSfull" in t.dataset) {
+      const on = !wrap.classList.contains("kim-full");
+      wrap.classList.toggle("kim-full", on); document.documentElement.classList.toggle("kim-lock", on);
+      t.textContent = on ? "Свернуть бланк" : "⛶ Бланк на весь экран"; wrap.querySelector(".kim-tip").textContent = on ? "Esc — свернуть" : "";
+      if (on) wrap.scrollTop = 0;
+    } else {
+      cv.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = "HSK1-答题卡.png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, "image/png");
+    }
+  });
+  document.addEventListener("keydown", e => {
+    const w = document.querySelector(".kim-sheet-wrap.kim-full"); if (e.key !== "Escape" || !w) return;
+    e.preventDefault(); e.stopPropagation(); w.querySelector("[data-kim-sfull]").click();
+  }, true);
+
+  function reset() { FULL = false; document.documentElement.classList.remove("kim-lock"); }
+  window.ZKIM = { reset, sheetHTML, html, mount, translit: s => outHTML(s) };
 })();

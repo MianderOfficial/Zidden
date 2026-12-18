@@ -421,6 +421,7 @@
       `<div class="btn-row tr-end"><button type="button" class="btn-go" data-x-begin data-focus>Начать аудирование</button><button type="button" class="btn" data-x-exit>Назад</button></div></div>`;
   }
   function resultHTML() {
+    if (window.ZKIM) window.ZKIM.reset();
     const { li, re, score, sec } = E.score, pass = score >= 120;
     const wrongN = E.items.filter((x, k) => E.picks[k] !== x.q.ans).length;
     let h = `<div class="tr-session tr-result x-exam${E.py ? "" : " x-nopy"}"><p class="tr-kicker">Пробный тест HSK 1 · ${title()}</p>` +
@@ -430,6 +431,8 @@
       `<div class="tr-stat"><span class="v">${re}</span><span class="t">чтение из 100</span></div>` +
       `<div class="tr-stat"><span class="v">${E.strict ? Math.max(1, Math.round(sec / 60)) + " мин" : mmss(sec)}</span><span class="t">${E.strict ? "заняло" : "заняло (от запуска записи)"}</span></div></div>` +
       `<p class="muted small">Считается как на HSK 1: каждый раздел оценивается из 100, итог — их сумма. Минимума по отдельному разделу нет: важно набрать от 120 в сумме.</p>` +
+      (E.strict && window.ZKIM && window.ZSHEET ? `<h3 class="tr-h3">Твой бланк ответов</h3><p class="muted small">Так выглядел бы твой бланк на настоящем экзамене: сведения о себе, которые ты заполнил перед тестом, и все отмеченные ответы. Внизу проверяющий выставил баллы.</p>` +
+        window.ZKIM.sheetHTML({ f: fmt3(E.id) ? 3 : 2, li, re, picks: Object.fromEntries(E.items.map((x, k) => [x.num, E.picks[k]]).filter(p => p[1] != null)) }) : "") +
       `<div class="x-review-bar"><h3 class="tr-h3">Разбор</h3><div class="seg-btns"><button type="button" class="btn${E.only ? "" : " on"}" data-x-only="0" aria-pressed="${!E.only}">Все задания</button>` +
       `<button type="button" class="btn${E.only ? " on" : ""}" data-x-only="1" aria-pressed="${E.only}">Только ошибки · ${wrongN}</button></div>` +
       `<label class="x-pyt"><input type="checkbox" data-x-py${E.py ? " checked" : ""}> пиньинь</label></div>` +

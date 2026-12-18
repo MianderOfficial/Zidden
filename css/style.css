@@ -941,7 +941,7 @@ button.set-chip { border: 0; cursor: pointer; font: inherit; font-size: 14px; }
 .x-skip { min-width: 0; border-color: var(--rule); background: var(--card); color: var(--ink); }
 .x-range { flex: 1 1 160px; min-width: 120px; accent-color: var(--pen); height: 28px; }
 .x-time { font-variant-numeric: tabular-nums; font-size: 13.5px; color: var(--muted); }
-.x-now { font-size: 13.5px; color: var(--pen); font-weight: 600; }
+.x-now { font-size: 13.5px; color: var(--pen); font-weight: 600; white-space: nowrap; min-width: 9.6em; font-variant-numeric: tabular-nums; }   /* место под «звучит задание 20» занято всегда — ползунок не прыгает */
 .x-player.strict .x-range { opacity: .7; }
 .x-part { margin: 0 0 30px; }
 .x-part-h { font-size: 18px; margin: 18px 0 4px; }

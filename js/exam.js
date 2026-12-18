@@ -219,12 +219,13 @@
   function html() {
     if (!E) return "";
     if (E.phase === "intro") return introHTML();
+    if (E.phase === "card") return cardHTML();
     if (E.phase === "done") return resultHTML();
     const sec = E.phase === "read" ? "re" : "li";
     const n = E.picks.filter(p => p != null).length;
     const bar = `<div class="x-bar" data-x-bar><div class="x-bar-row">` +
       `<button type="button" class="btn" data-x-exit>✕ Выйти</button>` +
-      `<span class="x-phase">${E.phase === "listen" ? "Аудирование" : E.phase === "fill" ? "Проверь ответы" : "Чтение"}</span>` +
+      `<span class="x-phase">${E.strict ? (E.phase === "listen" ? "听力" : E.phase === "fill" ? "填写答题卡" : "阅读") : E.phase === "listen" ? "Аудирование" : E.phase === "fill" ? "Проверь ответы" : "Чтение"}</span>` +
       `<span class="x-clock${E.strict ? "" : " x-sw"}" data-x-clock>${clockText()}</span>` +
       `<span class="x-count" data-x-count>${n} / 40</span>` +
       (E.phase === "listen" || E.phase === "fill" ? `<button type="button" class="btn x-toread" data-x-to-read>К чтению →</button>` : "") +
@@ -272,19 +273,33 @@
       return `<button type="button" class="${cls}${content ? " x-ch-rich" : ""}" data-x-pick="${x.num}" data-v="${v}" aria-pressed="${pick === v}"${done ? " disabled" : ""}>${inner}</button>`;
     }).join("");
   }
+  // В режиме «как на экзамене» заголовки и инструкции частей — по-китайски, как в настоящем тесте
+  const ZH_RULE = {
+    l1: "听录音，判断对错。", l2: "听句子，选择对应的图片。", l3: "听对话，选择对应的图片。", l4: "听句子和问题，选择正确的答案。",
+    r1: "看图片，判断对错。", r2: "看句子，选择对应的图片。", r3: "给问题选择对应的答句。", r4: "选词填空。",
+    n1: "听短语，选择正确的图片。", n2: "听问题，选择正确的回答。", n3: "听对话，选择对应的图片。", n4: "听句子和问题，选择正确的答案。",
+    n5: "看句子，选择对应的图片。", n6: "给问题选择对应的答句。", n7: "选词填空。", n8: "读句子，回答问题。"
+  };
+  const ZH_NUM = ["", "一", "二", "三", "四"];
+  const zhMode = done => E.strict && !done;
+  function partTitle(p, a, b, done) {
+    if (!zhMode(done)) return `${p.t} <span class="muted">· задания ${a}–${b}</span>`;
+    const k = E.P.filter(x => x.sec === p.sec).indexOf(p) + 1;
+    return `<span lang="zh">${p.sec === "li" ? "一、听力" : "二、阅读"} · 第${ZH_NUM[k]}部分</span> <span class="muted" lang="zh">· 第${a}～${b}题</span>`;
+  }
   function partHTML(p, done) {
     const P = E.parts[p.id], src = P.src, part = P.part;
     const list = done && E.only ? P.qs.filter(x => E.picks[x.num - 1] !== x.q.ans) : P.qs;
     if (!list.length) return "";
     const a = P.qs[0].num, b = P.qs[P.qs.length - 1].num;
-    let h = `<section class="x-part" id="x-${p.id}"><h2 class="x-part-h">${p.t} <span class="muted">· задания ${a}–${b}</span></h2>`;
-    if (!done) h += `<p class="x-part-d">${p.d}</p>` + exampleHTML(p, P);
+    let h = `<section class="x-part" id="x-${p.id}"><h2 class="x-part-h">${partTitle(p, a, b, done)}</h2>`;
+    if (!done) h += `<p class="x-part-d"${zhMode(done) ? ' lang="zh"' : ""}>${zhMode(done) ? ZH_RULE[p.id] : p.d}</p>` + exampleHTML(p, P);
     // общие варианты ответа
     const tk = done ? new Set() : taken(p.id), tc = i => tk.has(LET[i]) ? " x-taken" : "";
     if (p.lay === "l3" || p.lay === "r2") h += `<div class="x-grid6" data-x-opts="${p.id}">${part.opts.map((nm, i) => `<figure class="x-opt${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span>${pic(src, nm, "Картинка " + LET[i])}</figure>`).join("")}</div>`;
     if (p.lay === "r3") h += `<div class="x-answers" data-x-opts="${p.id}">${part.opts.map((t, i) => `<div class="x-ansl${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span><span class="x-zh">${zh(t, { links: done })}</span></div>`).join("")}</div>`;
     if (p.lay === "r4") h += `<div class="x-bank" data-x-opts="${p.id}">${part.opts.map((t, i) => `<span class="x-word${part.exAns === LET[i] ? " x-used" : ""}${tc(i)}" data-l="${LET[i]}"><span class="x-let">${LET[i]}</span><span class="x-zh">${zh(t, { links: done })}</span></span>`).join("")}</div>`;
-    if (part.exAns && !done) h += `<p class="muted small x-exnote">${part.exAns} уже использован в примере.</p>`;
+    if (part.exAns && !done && !E.strict) h += `<p class="muted small x-exnote">${part.exAns} уже использован в примере.</p>`;
     h += list.map(x => qHTML(p, x, done)).join("");
     return h + `</section>`;
   }
@@ -310,7 +325,7 @@
     else if (p.lay === "r5") b = `<div class="x-zh">${lines(ex.text)}<div class="x-ask"><span class="x-star">★</span>${zh(ex.ask)}</div></div><div class="x-choices">${ex.opts.map((t, i) => `<span class="x-ch x-ch-rich${ex.ans === LET[i] ? " right" : ""}"><b>${LET[i]}</b> <span class="x-zh">${zh(t)}</span></span>`).join("")}</div>`;
     else if (p.lay === "l4" || p.lay === "q3") b = `<div class="x-zh">${p.lay === "q3" ? dialog(ex.text) : lines(ex.text)}</div><div class="x-choices">${ex.opts.map((t, i) => `<span class="x-ch x-ch-rich${ex.ans === LET[i] ? " right" : ""}"><b>${LET[i]}</b> <span class="x-zh">${zh(t)}</span></span>`).join("")}</div>`;
     else if (ex && ex.text) b = `<div class="x-zh">${lines(ex.text)}</div><p class="muted small">Ответ: ${esc(part.exAns || "")}</p>`;
-    return b ? `<details class="x-example"><summary>Пример</summary><div class="x-exbox">${b}</div></details>` : "";
+    return b ? `<details class="x-example"><summary>${E.strict ? '<span lang="zh">例如</span>' : "Пример"}</summary><div class="x-exbox">${b}</div></details>` : "";
   }
   function qHTML(p, x, done) {
     const q = x.q, k = x.num - 1, pick = E.picks[k], ok = pick === q.ans;
@@ -395,7 +410,15 @@
       `<p>За каждый верный ответ — 5 баллов: до 100 за аудирование и до 100 за чтение. Зачёт — от <b>120 из 200</b>. Ответы проверяются в конце, там же разбор каждого задания с расшифровкой записи.</p>` +
       `<p class="muted small">${E.strict ? "Режим как на экзамене: после 5-секундного отсчёта запись пойдёт сама, остановить или перемотать её нельзя." : "Запись включаешь сам кнопкой ▶, когда будешь готов; её можно ставить на паузу и перематывать ползунком. Это тренировка, поэтому время не ограничено: вместо обратного отсчёта вверху идёт секундомер — он запускается кнопкой ▶ и идёт до конца теста, чтобы в конце было видно, сколько всё заняло. Чтобы было как на экзамене, включи «без паузы и перемотки» перед началом."} ${E.strict ? "Пиньиня над иероглифами нет — как на экзамене по своим силам; в разборе после теста его можно включить." : "Пиньинь над иероглифами можно скрыть галочкой в верхней строке."}</p>` +
       `<p class="muted small">Надень наушники или включи звук.</p></div>` +
-      `<div class="btn-row tr-end"><button type="button" class="btn-go" data-x-begin data-focus>${E.strict ? "Начать аудирование" : "К заданиям"}</button><button type="button" class="btn" data-x-exit>Назад</button></div></div>`;
+      `<div class="btn-row tr-end"><button type="button" class="btn-go" ${E.strict && window.ZKIM ? "data-x-card" : "data-x-begin"} data-focus>${E.strict ? (window.ZKIM ? "Заполнить бланк ответов" : "Начать аудирование") : "К заданиям"}</button><button type="button" class="btn" data-x-exit>Назад</button></div></div>`;
+  }
+  // Бланк ответов (答题卡): как на экзамене, перед аудированием заполняются сведения о себе
+  function cardHTML() {
+    return `<div class="tr-session x-exam"><p class="tr-kicker">Пробный тест HSK 1 · ${title()}</p>` +
+      `<div class="fcard x-card"><h2 class="tr-h"><span lang="zh">答题卡</span> · бланк ответов</h2>` +
+      `<p>На настоящем экзамене перед началом заполняют верх бланка. Напиши от руки мышью, пером планшета или пальцем своё имя <b>латиницей</b> в поле 姓名 и <b>по-китайски</b> в поле 中文姓名, отметь <b>пол</b> (男 — мужской, 女 — женский) и <b>возраст</b> — две цифры, нажатием на кружки. Коды места проведения, гражданства и номер кандидата уже заполнены.</p>` +
+      window.ZKIM.html() + `</div>` +
+      `<div class="btn-row tr-end"><button type="button" class="btn-go" data-x-begin data-focus>Начать аудирование</button><button type="button" class="btn" data-x-exit>Назад</button></div></div>`;
   }
   function resultHTML() {
     const { li, re, score, sec } = E.score, pass = score >= 120;
@@ -491,7 +514,7 @@
   // ---------- события ----------
   document.addEventListener("click", e => {
     if (!E || !root || !root.contains(e.target)) return;
-    const t = e.target.closest("[data-x-pick],[data-x-play],[data-x-seek],[data-x-begin],[data-x-exit],[data-x-to-read],[data-x-finish],[data-x-again],[data-x-only],[data-x-frag]");
+    const t = e.target.closest("[data-x-pick],[data-x-play],[data-x-seek],[data-x-begin],[data-x-card],[data-x-exit],[data-x-to-read],[data-x-finish],[data-x-again],[data-x-only],[data-x-frag]");
     if (!t || t.disabled) return;
     const d = t.dataset;
     if (d.xPick) {
@@ -515,6 +538,7 @@
     }
     else if (d.xSeek) { clearTimeout(E.gapTimer); E.gapTimer = null; seekV(vtime() + +d.xSeek); }
     else if ("xBegin" in d) begin();
+    else if ("xCard" in d) { E.phase = "card"; api.redraw(); api.toTop(); requestAnimationFrame(() => window.ZKIM && window.ZKIM.mount(root)); }
     else if ("xExit" in d) {
       const go = () => { stopAll(); api.stop(); };
       if (E.phase === "listen" || E.phase === "fill" || E.phase === "read") zAsk({ text: "Выйти из теста? Ответы не сохранятся.", ok: "Выйти", cancel: "Остаться" }).then(y => y && go());

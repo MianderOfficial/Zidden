@@ -1253,7 +1253,7 @@
       return `<button type="button" class="deck x-var${id === cur ? " on" : ""}" data-tr-var="${esc(id)}" aria-pressed="${id === cur}">` +
         `<span class="deck-t">${esc(t)}</span><span class="deck-n">${b === null ? d : `лучший ${b}${b >= 120 ? " ✓" : ""}${window.ZEXAM && window.ZEXAM.lowq(id) ? " · запись глуховатая" : ""}`}</span></button>`;
     };
-    const old = list.filter(x => x.fmt !== 3), own = list.filter(x => x.fmt === 3);
+    const old = list.filter(x => x.fmt !== 3), own = list.filter(x => x.fmt === 3 && x.dur > 0);   // без записи вариант ещё не готов
     return `<section class="tr-step"><h2 class="tr-h">Вариант</h2>` +
       `<h3 class="tr-h3 x-fmt-h">Официальные, формат HSK 2.0</h3><div class="decks">` +
       (old.length ? card("mix", "Случайный", "задания из разных вариантов") : "") +

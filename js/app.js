@@ -551,7 +551,7 @@
       `<p class="page-lead home-lead">Словарь китайского, который вырос из моей тетради с занятий. Здесь всё связано между собой: открываешь слово и сразу видишь, из каких иероглифов оно состоит, как звучит у носителя, как пишется по чертам, с чем его не стоит путать и какие правила к нему относятся.</p>` +
       `<section class="home-wod" aria-labelledby="wod-h">` +
         `<h2 class="home-h" id="wod-h">Слово дня</h2>` +
-        `<div class="wod-card"><a class="wod-hz hz" href="${href(w.h)}" lang="zh-Hans">${esc(w.h)}</a>` +
+        `<div class="wod-card"><a class="wod-hz hz" style="--n:${[...w.h].length}" href="${href(w.h)}" lang="zh-Hans">${esc(w.h)}</a>` +
         `<div class="wod-body"><p class="wod-py"><span class="py">${esc(pyOf(w))}</span> ${sayBtn(w.h, w.p, w.h)}</p>` +
         `<p class="wod-r">${esc(w.r)}</p><a class="lk small" href="${href(w.h)}">Открыть карточку слова</a></div></div>` +
       `</section>` +

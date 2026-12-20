@@ -826,6 +826,8 @@ button.set-chip { border: 0; cursor: pointer; font: inherit; font-size: 14px; }
 .home-wod .wod-card { display: flex; align-items: center; gap: 24px; max-width: 560px; padding: 14px 20px; background: var(--card); border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--seal); }
 .wod-hz { font-size: 64px; line-height: 1.1; color: var(--ink); text-decoration: none; flex: none; }
 @media (hover: hover) { .wod-hz:hover { color: var(--pen); } }
+.home-wod .wod-card { flex-wrap: wrap; box-sizing: border-box; max-width: min(560px, 100%); }
+.wod-body { min-width: 0; flex: 1 1 180px; overflow-wrap: anywhere; }
 .wod-body p { margin: 0; }
 .wod-py { display: flex; align-items: center; gap: 8px; font-size: 20px; }
 .wod-r { margin: 2px 0 6px !important; color: var(--text); }
@@ -845,7 +847,7 @@ button.set-chip { border: 0; cursor: pointer; font: inherit; font-size: 14px; }
 @media (max-width: 900px) {
   .home-lead { font-size: 16px; }
   .home-wod .wod-card { gap: 16px; padding: 12px 14px; }
-  .wod-hz { font-size: 52px; }
+  .wod-hz { font-size: min(52px, calc((100vw - 90px) / var(--n, 1))); }
   .home-tiles { grid-template-columns: 1fr; }
   .home-open { padding: 2px 14px 12px; }
 }

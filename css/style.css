@@ -1185,7 +1185,7 @@ html[data-theme="dark"] .x-pic { mix-blend-mode: normal; background: #fff; borde
 .cy-seg { margin: 0 0 4px; }
 
 /* неправильный вариант — зачёркнутым */
-s.wrong { color: var(--seal); text-decoration: line-through 2px; text-decoration-color: color-mix(in srgb, var(--seal) 70%, transparent); }
+s.wrong { color: var(--muted); text-decoration: line-through 2px; text-decoration-color: var(--seal); }
 s.wrong a.lk { color: inherit; border-bottom: 0; text-decoration: inherit; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
